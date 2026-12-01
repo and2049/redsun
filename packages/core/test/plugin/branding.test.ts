@@ -26,6 +26,11 @@ const read = (directory: string, extension: string) =>
 // the next merge is covered the moment it lands.
 const prompts = [...read(SYSTEM_PROMPTS, ".txt"), ...read(RUNNER_PROMPTS, ".txt")]
 const skills = read(SKILLS, ".md")
+const API = path.join(SKILLS, "opencode")
+const api = fs
+  .readdirSync(API, { recursive: true, encoding: "utf8" })
+  .filter((name) => name.endsWith(".md"))
+  .map((name) => ({ name, text: fs.readFileSync(path.join(API, name), "utf8") }))
 
 // Vendored upstream docs are rewritten by script/docs/convert.ts. A page that
 // arrives with an upstream path means a rewrite rule is missing there, not here.
@@ -54,7 +59,7 @@ const offending = (text: string, pattern: RegExp, allow: (line: string) => boole
 describe("model-facing branding", () => {
   test("prompt files exist and were discovered", () => {
     expect(prompts.length).toBeGreaterThanOrEqual(6)
-    expect(skills.map((item) => item.name).sort()).toEqual(["opencode.md", "report.md"])
+    expect(skills.map((item) => item.name).sort()).toEqual(["opencode-api.md", "opencode.md", "report.md"])
   })
 
   test.each(prompts.map((item) => [item.name, item.text] as const))(
@@ -96,6 +101,16 @@ describe("model-facing branding", () => {
     // report.md sends genuinely-upstream bugs to anomalyco/opencode on purpose.
     const skill = skills.find((item) => item.name === "opencode.md")!
     expect(offending(skill.text, UPSTREAM_REPO)).toEqual([])
+  })
+
+  test("generated API skill pages retain redsun branding", () => {
+    expect(api.length).toBeGreaterThan(0)
+    for (const page of api) {
+      expect(offending(page.text, IDENTITY), page.name).toEqual([])
+      expect(offending(page.text, UPSTREAM_PATH), page.name).toEqual([])
+      expect(offending(page.text, UPSTREAM_REPO), page.name).toEqual([])
+    }
+    expect(skills.find((item) => item.name === "opencode-api.md")?.text).toContain("skill://redsun/api.md")
   })
 
   test("vendored docs exist and record their upstream source", () => {

@@ -179,6 +179,15 @@ export function message(value: SessionMessage.Info): SessionMessage.Info {
             reason: value.reason,
             summary: value.summary,
           }
+    case "idle":
+      return {
+        ...base,
+        type: value.type,
+        outcome: value.outcome,
+        error: value.error
+          ? { type: "remote", message: "Agent execution failed; details available locally" }
+          : undefined,
+      }
   }
   throw new Error("Unsupported remote message type")
 }

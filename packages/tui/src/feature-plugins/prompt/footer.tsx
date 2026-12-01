@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
-import { contextUsage, formatContextUsage } from "../../util/session"
+import { contextUsage, formatContextUsage, ownedJobs } from "../../util/session"
 import { useTerminalDimensions } from "@opentui/solid"
 import { TextAttributes } from "@opentui/core"
 import { useInteractivity } from "../../context/interactivity"
@@ -22,11 +22,21 @@ export function PromptFooter(props: {
   const dimensions = useTerminalDimensions()
   const language = useLanguage()
   const [liveHovered, setLiveHovered] = createSignal(false)
+  const jobs = createMemo(() => (props.sessionID ? props.context.data.job.list(props.sessionID) : []))
+  const scripts = createMemo(() => {
+    const count = jobs().filter((job) => job.kind === "codemode" && job.sessionID === props.sessionID).length
+    return count ? `${count} script${count === 1 ? "" : "s"}` : undefined
+  })
   const subagents = createMemo(() => {
     if (!props.sessionID) return 0
     const count = props.context.data.session
       .family(props.sessionID)
-      .filter((id) => id !== props.sessionID && props.context.data.session.status(id) === "running").length
+      .filter(
+        (id) =>
+          id !== props.sessionID &&
+          (props.context.data.session.status(id) === "running" ||
+            ownedJobs(jobs(), id, (sessionID) => props.context.data.session.get(sessionID)?.parentID).length > 0),
+      ).length
     return count ? language.t("session.subagents.count", { count }) : undefined
   })
   const shells = createMemo(() => {
@@ -51,7 +61,7 @@ export function PromptFooter(props: {
       cost > 0 ? money.format(cost) : undefined,
     ].filter((item): item is string => Boolean(item))
   })
-  const live = createMemo(() => Boolean(subagents() || shells()))
+  const live = createMemo(() => Boolean(scripts() || subagents() || shells()))
   const goal = createGoal(props.context, () => props.sessionID)
   // Prompt hints read as disabled while the session does not own input, e.g. while a side panel is focused.
   const interactive = useInteractivity()
@@ -88,8 +98,10 @@ export function PromptFooter(props: {
                     <Show when={shortcut("session.child.first")}>
                       {(value) => <span style={{ fg: props.context.theme.text.base }}>{value()} </span>}
                     </Show>
+                    <Show when={scripts()}>{(value) => <>{value()}</>}</Show>
+                    <Show when={scripts() && subagents()}> · </Show>
                     <Show when={subagents()}>{(value) => <>{value()}</>}</Show>
-                    <Show when={subagents() && shells()}> · </Show>
+                    <Show when={(scripts() || subagents()) && shells()}> · </Show>
                     <Show when={shells()}>{(value) => <>{value()}</>}</Show>
                   </text>
                 </box>
@@ -117,7 +129,9 @@ export function PromptFooter(props: {
               flexShrink={0}
             >
               {shortcut("agent.cycle")}{" "}
-              <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>{language.t("session.agents")}</span>
+              <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>
+                {language.t("session.agents")}
+              </span>
             </text>
           </Match>
         </Switch>
@@ -129,7 +143,9 @@ export function PromptFooter(props: {
             flexShrink={0}
           >
             {shortcut("command.palette.show")}{" "}
-            <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>{language.t("session.commands")}</span>
+            <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>
+              {language.t("session.commands")}
+            </span>
           </text>
         </Show>
       </Match>

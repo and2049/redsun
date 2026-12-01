@@ -7,6 +7,7 @@ type ResolvedInput = Omit<Info, "attention" | "keybinds" | "leader"> & {
   leader?: { timeout?: number }
 }
 
+// Tests were written for the current designs, and the experimental new-designs flag is off by default.
 export function createTuiResolvedConfig(input: ResolvedInput = {}) {
   return resolve(input, { terminalSuspend: process.platform !== "win32" })
 }

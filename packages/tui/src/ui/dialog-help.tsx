@@ -20,7 +20,9 @@ export function DialogHelp() {
   return (
     <DialogLayout
       header={<DialogHeader title={t("sidebar.help")} closeLabel="esc/enter" />}
-      footer={{ actions: { primary: [{ title: t("ui.ok").toLowerCase(), key: "enter", onTrigger: () => dialog.clear() }] } }}
+      footer={{
+        actions: { primary: [{ title: t("ui.ok").toLowerCase(), key: "enter", onTrigger: () => dialog.clear() }] },
+      }}
       legacyFooter={
         <box flexDirection="row" justifyContent="flex-end">
           <box

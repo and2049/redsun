@@ -1,10 +1,10 @@
-# Theme
+# CLI theme
 
 redsun comes with many built-in themes for light and dark modes. Choose one in settings, or mix your own colors.
 
 ## Choose a theme
 
-Press `Ctrl+P`, select **Open settings**, then open **Theme**. The default theme is `dusk`.
+Press `Ctrl+P`, select **Open settings**, then open **Theme**. The default theme is `dusk`. The previous default is still available as `opencode-classic`.
 
 You can also set the theme and mode in your global [CLI settings](config.md):
 
@@ -170,14 +170,14 @@ The `categorical` array in `base` sets the ordered hues used to distinguish agen
 
 Semantic tokens assign colors to UI roles. Components use these roles instead of selecting colors directly.
 
-| Group                 | Purpose                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| `text`                | Base, muted, faint, action, form-field, and feedback text. `faint` defaults to `muted`. |
-| `background`          | Base, raised surfaces, actions, form fields, and feedback fills.                        |
-| `border`, `scrollbar` | Border and scrollbar colors.                                                            |
-| `diff`                | Added, removed, context, highlight, and line-number colors.                             |
-| `syntax`              | Source-code highlighting.                                                               |
-| `markdown`            | Markdown elements.                                                                      |
+| Group                 | Purpose                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `text`                | Base, muted, faint, selection, action, form-field, and feedback text. `faint` defaults to `muted`. |
+| `background`          | Base, selection, raised surfaces, actions, form fields, and feedback fills.                        |
+| `border`, `scrollbar` | Border and scrollbar colors.                                                                       |
+| `diff`                | Added, removed, context, highlight, and line-number colors.                                        |
+| `syntax`              | Source-code highlighting.                                                                          |
+| `markdown`            | Markdown elements.                                                                                 |
 
 For example, `text.muted` controls secondary text while `background.raised` defines progressively elevated surfaces:
 
@@ -197,6 +197,8 @@ For example, `text.muted` controls secondary text while `background.raised` defi
   }
 }
 ```
+
+`text.selection` and `background.selection` color text you select with the mouse or keyboard. They default to the focused primary action, `text.action.primary.$focused` on `background.action.primary.$focused`.
 
 Syntax keys are `comment`, `keyword`, `function`, `variable`, `string`, `number`, `type`, `operator`, and `punctuation`.
 

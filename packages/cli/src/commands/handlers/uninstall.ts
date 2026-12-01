@@ -142,8 +142,7 @@ const shellConfigs = Effect.fnUntraced(function* (home: string) {
 
 export function cleanShellConfig(content: string) {
   const lines = content.split("\n")
-  const entry = (line: string) =>
-    /^(?:export PATH=|fish_add_path\s)/.test(line.trim()) && line.includes(".redsun/bin")
+  const entry = (line: string) => /^(?:export PATH=|fish_add_path\s)/.test(line.trim()) && line.includes(".redsun/bin")
   return lines
     .filter((line, index) => !entry(line) && !(line.trim() === "# redsun" && entry(lines[index + 1] ?? "")))
     .join("\n")

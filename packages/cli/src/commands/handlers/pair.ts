@@ -6,6 +6,7 @@ import { renderUnicodeCompact } from "@opencode/util/qr"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { ServiceConfig } from "../../services/service-config"
+import { isLoopback, serverURLs } from "../../services/service-urls"
 
 export default Runtime.handler(
   Commands.commands.pair,
@@ -17,9 +18,7 @@ export default Runtime.handler(
       )
     const endpoint = yield* Service.ensure(yield* ServiceConfig.options())
     const client = OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) })
-    const urls = Option.isSome(input.url)
-      ? [input.url.value]
-      : (yield* Effect.tryPromise(() => client.server.info())).urls
+    const urls = yield* serverURLs(client, input.url)
     const pairing = yield* Effect.tryPromise(() => client.server.pair())
     const links = urls.map((url) => new URL(`/auth/connect/${pairing.code}`, url).href)
     // Loopback URLs are useless to the scanning device, so the QR code only carries reachable addresses.
@@ -62,9 +61,3 @@ export default Runtime.handler(
     )
   }),
 )
-
-function isLoopback(hostname: string) {
-  return (
-    hostname === "localhost" || hostname.endsWith(".localhost") || hostname.startsWith("127.") || hostname === "[::1]"
-  )
-}

@@ -3,10 +3,7 @@ import { HttpServer } from "effect/http"
 import { ServerProcess } from "../../src/process"
 import type { ModelsDev } from "@opencode/core/models-dev"
 
-export const startServer = Effect.fnUntraced(function* (
-  directory: string,
-  options?: { models?: ModelsDev.Options },
-) {
+export const startServer = Effect.fnUntraced(function* (directory: string, options?: { models?: ModelsDev.Options }) {
   const server = yield* ServerProcess.start<never, never>({
     hostname: "127.0.0.1",
     port: 0,

@@ -29,7 +29,6 @@ async function selectedCells(theme: { name: string; terminal_background?: boolea
         content="Plain paragraph here."
         syntaxStyle={themes.currentSyntax()}
         streaming={false}
-        internalBlockMode="top-level"
         conceal
         fg={theme.markdown.text}
         bg={theme.background.base}

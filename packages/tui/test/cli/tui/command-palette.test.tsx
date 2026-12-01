@@ -17,7 +17,7 @@ import { LocationProvider } from "../../../src/context/location"
 import { createApi, createFetch } from "../../fixture/tui-client"
 
 test("searches settings globally and opens the matching setting", async () => {
-  let current: Info = {}
+  let current: Info = { experimental: { "new-designs": false } }
   const service: Interface = {
     get: async () => current,
     update: async (update) => {

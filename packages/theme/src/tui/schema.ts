@@ -95,6 +95,7 @@ const TextDefinition = Schema.Struct({
   base: Schema.optional(ColorValue),
   muted: Schema.optional(ColorValue),
   faint: Schema.optional(ColorValue),
+  selection: Schema.optional(ColorValue),
   action: Schema.optional(ActionColorDefinition),
   formfield: Schema.optional(StatefulColorDefinition),
   feedback: Schema.optional(
@@ -110,6 +111,7 @@ export type TextDefinition = Schema.Schema.Type<typeof TextDefinition>
 
 const BackgroundDefinition = Schema.Struct({
   base: Schema.optional(ColorValue),
+  selection: Schema.optional(ColorValue),
   raised: Schema.optional(
     Schema.Struct({
       base: Schema.optional(ColorValue),
@@ -200,6 +202,14 @@ export type DiffDefinition = Schema.Schema.Type<typeof DiffDefinition>
 const LogoDefinition = Schema.Struct({
   gradient: Schema.optional(Schema.Struct({ start: Schema.optional(ColorValue), end: Schema.optional(ColorValue) })),
 })
+// Find-in-session matches. Optional in every theme: unset colors fall back to raised and focused tokens.
+const FindDefinition = Schema.Struct({
+  text: Schema.optional(Schema.Struct({ current: Schema.optional(ColorValue) })),
+  background: Schema.optional(
+    Schema.Struct({ match: Schema.optional(ColorValue), current: Schema.optional(ColorValue) }),
+  ),
+})
+export type FindDefinition = Schema.Schema.Type<typeof FindDefinition>
 
 const ThemeTokensDefinition = Schema.Struct({
   agents: Schema.optional(AgentsDefinition),
@@ -209,6 +219,7 @@ const ThemeTokensDefinition = Schema.Struct({
   scrollbar: Schema.optional(Schema.Struct({ base: Schema.optional(ColorValue) })),
   logo: Schema.optional(LogoDefinition),
   diff: Schema.optional(DiffDefinition),
+  find: Schema.optional(FindDefinition),
   syntax: Schema.optional(SyntaxDefinition),
   markdown: Schema.optional(MarkdownDefinition),
 })
@@ -245,6 +256,7 @@ const CompleteThemeTokensDefinition = Schema.Struct({
     base: ColorValue,
     muted: ColorValue,
     faint: Schema.optional(ColorValue),
+    selection: Schema.optional(ColorValue),
     action: CompleteActionColorDefinition,
     formfield: CompleteStatefulColorDefinition,
     feedback: Schema.Struct({
@@ -256,6 +268,7 @@ const CompleteThemeTokensDefinition = Schema.Struct({
   }),
   background: Schema.Struct({
     base: ColorValue,
+    selection: Schema.optional(ColorValue),
     raised: Schema.Struct({ base: ColorValue, high: ColorValue, max: ColorValue }),
     action: CompleteActionColorDefinition,
     formfield: CompleteStatefulColorDefinition,
@@ -277,6 +290,7 @@ const CompleteThemeTokensDefinition = Schema.Struct({
       background: Schema.Struct({ added: ColorValue, removed: ColorValue }),
     }),
   }),
+  find: Schema.optional(FindDefinition),
   syntax: Schema.Record(SyntaxToken, HueColorValue),
   markdown: Schema.Record(MarkdownToken, HueColorValue),
 })

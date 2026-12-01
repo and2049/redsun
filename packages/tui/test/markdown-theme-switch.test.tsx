@@ -41,7 +41,6 @@ test("markdown list items follow a theme change like paragraphs do", async () =>
         content={CONTENT}
         syntaxStyle={themes.currentSyntax()}
         streaming={false}
-        internalBlockMode="top-level"
         conceal
         fg={theme.markdown.text}
         bg={theme.background.base}

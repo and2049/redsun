@@ -141,3 +141,27 @@ the password can be changed.
 ```bash
 $ curl -u opencode:a-long-secret http://127.0.0.1:4096/api/info
 ```
+
+`redsun service set password` only applies to the managed background service. `redsun serve` reads
+`OPENCODE_PASSWORD` and otherwise generates a new password on every start.
+
+### Docker
+
+Each release publishes an image to `ghcr.io/anomalyco/opencode`, tagged with its version. The image's entrypoint is
+`opencode`, which starts the TUI, so pass `serve`. Bind to `0.0.0.0`: the default `127.0.0.1` is only reachable
+inside the container.
+
+```bash
+$ docker run -d --name redsun -p 4096:4096 \
+    -e OPENCODE_PASSWORD="a-long-secret" \
+    -e ANTHROPIC_API_KEY \
+    -v opencode-data:/root/.local/share/redsun \
+    -v opencode-config:/root/.config/redsun \
+    -v "$PWD":/workspace -w /workspace \
+    ghcr.io/anomalyco/opencode:<version> serve --hostname 0.0.0.0 --port 4096
+```
+
+- Set `OPENCODE_PASSWORD` so the password stays the same across restarts.
+- Mount the data directory, `/root/.local/share/redsun`. It holds the database with your sessions, and they are lost
+  with the container otherwise. Mount the config directory, `/root/.config/redsun`, to keep your global config.
+- Check readiness with `curl -u opencode:a-long-secret http://127.0.0.1:4096/api/info`.

@@ -55,7 +55,10 @@ const runChannel = (channel: "dev" | "latest") =>
           Global.node.replace(tempGlobalLayer),
           llmClient.replace(Layer.succeed(LLMClient.Service, llm)),
           SessionRunnerModel.node.replace(
-            Layer.succeed(SessionRunnerModel.Service, { resolve: () => Effect.succeed(model) }),
+            Layer.succeed(SessionRunnerModel.Service, {
+              select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })),
+              resolve: () => Effect.succeed(model),
+            }),
           ),
           Image.node.replace(imagePassthrough),
         ],
@@ -89,16 +92,8 @@ const runChannel = (channel: "dev" | "latest") =>
     })
     yield* sessions.wait(session.id)
 
-    const blobs = yield* db
-      .select({ hash: BlobTable.hash })
-      .from(BlobTable)
-      .all()
-      .pipe(Effect.orDie)
-    const rows = yield* db
-      .select()
-      .from(SessionMessageTable)
-      .all()
-      .pipe(Effect.orDie)
+    const blobs = yield* db.select({ hash: BlobTable.hash }).from(BlobTable).all().pipe(Effect.orDie)
+    const rows = yield* db.select().from(SessionMessageTable).all().pipe(Effect.orDie)
     const userRow = rows.find((row) => row.id === admitted.id)
 
     return {

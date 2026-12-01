@@ -44,7 +44,9 @@ export function DialogConfirm(props: DialogConfirmProps) {
       { bind: "right", title: t("ui.nextDialogOption"), group: "Dialog", run: toggle },
       { bind: "tab", title: t("ui.nextDialogOption"), group: "Dialog", run: toggle },
       { bind: "shift+tab", title: t("ui.previousDialogOption"), group: "Dialog", run: toggle },
-      ...(newDesigns() ? [{ bind: "escape", title: t("common.cancel"), group: "Dialog", run: () => choose("cancel") }] : []),
+      ...(newDesigns()
+        ? [{ bind: "escape", title: t("common.cancel"), group: "Dialog", run: () => choose("cancel") }]
+        : []),
     ],
   }))
   return (

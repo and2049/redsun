@@ -73,6 +73,9 @@ export const directNames = (connected: readonly Mcp.Tool[]): ReadonlySet<string>
 /** What the model reads for a declined host tool call; the text native steps record for it. */
 export const DECLINED = "The user declined this tool call"
 
+// Delegated bindings lack full Code Mode file services; keep host built-ins directly callable even with full_codemode.
+const DELEGATE_DIRECT = new Set(["read", "edit", "write", "patch", "shell", "websearch"])
+
 /**
  * Binds a tool snapshot to one turn's attribution. A plain decline arrives as a message-less
  * `DeclinedError` defect (see `Permission.assert`); a runtime relays a rejection's message to its
@@ -271,7 +274,10 @@ export const make = Effect.gen(function* () {
             .pipe(Effect.mapError(() => new Error(`Session not found: ${sessionID}`)))
           const info = yield* agents.get(agent)
           if (!info) return yield* Effect.fail(new Error(`Agent is no longer available: ${agent}`))
-          const snapshot = yield* tools.snapshot(Permission.merge(info.permissions, session.permissions ?? []))
+          const snapshot = yield* tools.snapshot(
+            Permission.Policy.fromRules(info.permissions, session.permissions ?? []),
+            { tools: { direct: DELEGATE_DIRECT } },
+          )
           return bindSnapshot(
             { ...snapshot, execute: (input) => located(snapshot.execute(input)) },
             {
@@ -299,9 +305,10 @@ export const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const agent = yield* agents.get(Agent.ID.make(input.agent))
           if (!agent) return []
-          const candidates = Skill.available(yield* skills.list(), agent.permissions).filter(
-            (skill) => skill.description !== undefined && skill.autoinvoke !== false,
-          )
+          const candidates = Skill.available(
+            yield* skills.list(),
+            Permission.Policy.fromRules(agent.permissions),
+          ).filter((skill) => skill.description !== undefined && skill.autoinvoke !== false)
           const decisions = yield* Effect.forEach(candidates, (skill) =>
             permission
               .inspect({

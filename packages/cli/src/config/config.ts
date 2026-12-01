@@ -117,12 +117,7 @@ type Edit = { readonly path: (string | number)[]; readonly value: any }
 
 function merge(...values: readonly (Info | undefined)[]) {
   return Option.getOrElse(
-    decode(
-      values.reduce<Record<string, unknown>>(
-        (result, value) => mergeRecords(result, value ?? {}),
-        {},
-      ),
-    ),
+    decode(values.reduce<Record<string, unknown>>((result, value) => mergeRecords(result, value ?? {}), {})),
     () => empty,
   )
 }

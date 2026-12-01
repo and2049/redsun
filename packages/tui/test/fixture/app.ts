@@ -38,6 +38,8 @@ export async function createAppFixture(
   const events = createEventStream()
   const calls = createFetch(input.fetch, events)
   // Updates apply to a copy, as a config file would, so preference writes persist for the rest of the test.
+  // Redsun's tests run on its own default theme and the current designs; the experimental
+  // new-designs flag is off unless a test turns it on.
   let config: Config.Info = structuredClone(input.config ?? { animations: false })
   const server = Bun.serve({ port: 0, fetch: (request) => calls.fetch(request) })
   const task = Effect.runPromise(

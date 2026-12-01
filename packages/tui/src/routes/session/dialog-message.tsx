@@ -10,7 +10,6 @@ import { DialogFork } from "./dialog-fork"
 import type { PromptInfo } from "../../prompt/history"
 import { useLanguage } from "../../i18n"
 import { usePromptRestore } from "../../prompt/restore"
-import { useNewDesigns } from "../../config"
 import { appendToSessionPrompt } from "../../component/prompt/draft-stash"
 
 export function DialogMessage(props: {
@@ -25,7 +24,6 @@ export function DialogMessage(props: {
   const client = useClient()
   const renderer = useRenderer()
   const restorePrompt = usePromptRestore()
-  const newDesigns = useNewDesigns()
   const message = createMemo(() => data.session.message.get(props.sessionID, props.messageID))
   const { t } = useLanguage()
   const [busy, setBusy] = createSignal(false)
@@ -39,7 +37,8 @@ export function DialogMessage(props: {
     <DialogSelect
       title={t("session.messageActions")}
       locked={busy()}
-      renderFilter={!newDesigns()}
+      searchInTitle
+      titlePlaceholder="Search actions"
       options={[
         {
           title: t("session.jumpTo"),

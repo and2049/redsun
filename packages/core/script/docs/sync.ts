@@ -12,8 +12,18 @@ const ids = (await $`git ls-tree -r --name-only ${ref} -- ${ROOT}`.cwd(root).tex
   .split("\n")
   .filter((file) => file.endsWith(".mdx"))
   .map((file) => file.slice(ROOT.length + 1, -".mdx".length))
+// REDSUN: the content folder also carries translations beside English under `content/<locale>/`. The vendored set
+// stays English-only: read the site's language list from the same ref, so a locale added upstream never lands
+// here as pages and a missing list fails the sync instead of vendoring every translation.
+const localeSource = await $`git show ${ref}:packages/locale/src/index.ts`.cwd(root).text()
+const localeArray = /export const LOCALES = \[([\s\S]*?)\]/.exec(localeSource)
+if (!localeArray) throw new Error(`${ref}: packages/locale names no LOCALES array`)
+const locales = new Set(
+  [...localeArray[1]!.matchAll(/"([a-z-]+)"/g)].map((match) => match[1]).filter((code) => code !== "en"),
+)
+const english = (id: string) => !locales.has(id.split("/")[0])
 // Links to excluded pages point at the online docs instead of a missing local file.
-const pages = new Set(ids.filter((id) => !excluded(id)))
+const pages = new Set(ids.filter((id) => english(id) && !excluded(id)))
 const kept: string[] = []
 
 await fs.rm(out, { recursive: true, force: true })

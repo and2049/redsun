@@ -36,7 +36,7 @@ Save Markdown agents globally for all projects or inside a project:
 .redsun/agents/<name>.md
 ```
 
-redsun discovers project `.redsun` directories from the current directory up to the project root. A nested path becomes part of the agent ID:
+redsun discovers project `.redsun` directories from the current directory to the filesystem root. A nested path becomes part of the agent ID:
 
 ```text
 .redsun/agents/team/reviewer.md  →  team/reviewer

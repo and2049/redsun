@@ -1,4 +1,4 @@
-import { CliRenderEvents, RGBA, SyntaxStyle, type OptimizedBuffer } from "@opentui/core"
+import { CliRenderEvents, RGBA, SyntaxStyle, type OptimizedBuffer, type TerminalColors } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import { generateSyntax, resolveThemeDocument, type ResolvedTheme, type SurfaceName } from "@opencode/theme/tui"
 import {
@@ -16,7 +16,16 @@ import {
 import { discoverThemes } from "../theme/discovery"
 import { SYSTEM_THEME, systemTheme } from "../theme/system"
 import { createComponentTheme, type ComponentTheme } from "../theme/component"
-import { createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor, type ParentProps } from "solid-js"
+import {
+  on,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  type Accessor,
+  type ParentProps,
+} from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { createSimpleContext } from "./helper"
 import { useConfig, useNewDesigns } from "../config"
@@ -152,10 +161,20 @@ const themeContext = createSimpleContext({
       }),
     )
 
-    createEffect(() => {
-      const theme = config.theme?.name
-      if (theme && !store.locked) setStore("active", theme)
-    })
+    // Observe config and lock changes, not active, so a selection is not reverted while its
+    // preference write is pending and releasing a skin restores the configured palette.
+    createEffect(
+      on(
+        [() => config.theme?.name, () => store.locked > 0],
+        ([name, locked]) => {
+          if (locked) return
+          const theme = name ?? FALLBACK_THEME
+          if (store.active === theme) return
+          setStore("active", theme)
+        },
+        { defer: true },
+      ),
+    )
     createEffect(() => setStore("terminalBackground", config.theme?.terminal_background === true))
 
     function syncCustomThemes() {
@@ -261,6 +280,16 @@ const themeContext = createSimpleContext({
       syncSystemTheme()
       renderer.on(CliRenderEvents.THEME_MODE, refreshSystemTheme)
       onCleanup(() => renderer.off(CliRenderEvents.THEME_MODE, refreshSystemTheme))
+      // A palette report can arrive from a probe this view did not start, so follow it too.
+      const handlePalette = (colors: TerminalColors) => {
+        if (selected().name !== SYSTEM_THEME) return
+        const theme = systemTheme(colors)
+        if (!theme || (hasTheme(SYSTEM_THEME) && allThemes()[SYSTEM_THEME] !== system)) return
+        system = theme
+        upsertTheme(SYSTEM_THEME, theme)
+      }
+      renderer.on(CliRenderEvents.PALETTE, handlePalette)
+      onCleanup(() => renderer.off(CliRenderEvents.PALETTE, handlePalette))
     }
 
     const currentSyntax = createSyntaxStyleMemo(() => generateSyntax(tokens(), renderer.nativeScene))

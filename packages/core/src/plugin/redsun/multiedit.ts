@@ -2,21 +2,14 @@ export * as RedsunMultiedit from "./multiedit.js"
 
 import { ToolFailure } from "@opencode/ai/effect"
 import { FileDiff } from "@opencode/schema/file-diff"
-import { Bom } from "@opencode/util/bom"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect, Schema } from "effect"
-import path from "path"
-import { Environment } from "../../environment/index.js"
 import { FileMutation } from "../../file-mutation.js"
-import { Formatter } from "../../formatter.js"
-import { Location } from "../../location.js"
-import { FileAccess } from "../../file-access.js"
-import { Permission } from "../../permission.js"
+import { FileWrite } from "../../file-write.js"
 import { fileDiff } from "../../tool/plugin/file-diff.js"
 import { findOccurrences, matchView } from "../../tool/plugin/edit.js"
 
 export const NAME = "multiedit"
-
 
 export const Edit = Schema.Struct({
   oldString: Schema.String.annotate({ description: "Exact text to find and replace" }),
@@ -70,12 +63,8 @@ export const LegacyFoldPlugin = define({
 export const Plugin = define({
   id: "redsun.tool.multiedit",
   effect: Effect.fn(function* (ctx) {
-    const access = yield* FileAccess.Service
     const fileMutation = yield* FileMutation.Service
-    const environment = yield* Environment.Service
-    const formatter = yield* Formatter.Service
-    const location = yield* Location.Service
-    const permission = yield* Permission.Service
+    const fileWrite = yield* FileWrite.Service
 
     yield* ctx.tool
       .transform((draft) =>
@@ -90,10 +79,9 @@ export const Plugin = define({
               if (input.edits.length === 0)
                 return yield* new ToolFailure({ message: "No edits to apply: edits is empty." })
 
-              const target = yield* access.resolve({ path: input.path, kind: "file" })
-              yield* access.authorizeExternal([target], context)
+              const target = yield* fileWrite.target(input.path, context)
 
-              const original = yield* FileMutation.readText(environment.files, target.absolute).pipe(
+              const original = yield* FileMutation.readEditableText(target.environment.files, target.absolute).pipe(
                 Effect.catchTag("Environment.NotFound", () =>
                   Effect.fail(new ToolFailure({ message: `File not found: ${input.path}` })),
                 ),
@@ -140,35 +128,25 @@ export const Plugin = define({
                   )
               }
 
-              yield* permission.assert({
-                action: "edit",
-                resources: [target.resource],
-                save: ["*"],
-                metadata: { files: [fileDiff(target.resource, source, content)] },
-                sessionID: context.sessionID,
-                agent: context.agent,
-                source: { type: "tool", messageID: context.messageID, id: context.id },
-              })
-
-              const replacementBom = content.startsWith("﻿")
-              const bom = original.bom || replacementBom
-              const result = yield* fileMutation.write({ target, content: Bom.join(content, bom) })
-              const formatted = (yield* formatter.file(target.absolute))
-                ? yield* FileMutation.syncTextBom(environment.files, target.absolute, bom)
-                : (yield* FileMutation.readText(environment.files, target.absolute)).text
+              yield* fileWrite.authorize(target, context, fileDiff(target.resource, source, content))
+              const result = yield* fileWrite.commit(target, content)
+              const formatted =
+                result.formatted ?? (yield* FileMutation.readText(target.environment.files, target.absolute)).text
               return {
                 files: [fileDiff(result.resource, source, formatted)],
                 replacements,
               } satisfies typeof Output.Type
             }).pipe(
-              fileMutation.withLock([path.resolve(location.directory, input.path)]),
+              fileMutation.withLock([input.path]),
               Effect.map((output) => ({
                 output,
                 content: `Edited ${output.files[0]?.file} (${input.edits.length} edit${input.edits.length === 1 ? "" : "s"}, ${output.replacements} replacement${output.replacements === 1 ? "" : "s"})`,
                 metadata: { files: output.files },
               })),
               Effect.mapError((error) =>
-                error instanceof ToolFailure ? error : new ToolFailure({ message: `Unable to edit ${input.path}`, error }),
+                error instanceof ToolFailure
+                  ? error
+                  : new ToolFailure({ message: `Unable to edit ${input.path}`, error }),
               ),
             ),
         }),

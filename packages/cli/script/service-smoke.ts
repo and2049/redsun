@@ -15,12 +15,34 @@ const directory = path.join(import.meta.dir, "..", "dist", ...(nodeBuild ? ["nod
 const binary = path.join(directory, `redsun${nodeBuild ? "-node" : ""}${process.platform === "win32" ? ".exe" : ""}`)
 if (!(await Bun.file(binary).exists())) throw new Error(`Missing compiled CLI in ${directory}`)
 
-const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "opencode-service-smoke-")))
+// The persistent-pty daemon ships as an embedded file asset (build's opencode-pty-binary plugin from
+// @opencode/pty-<platform>); a binary that lost it cannot start pty sessions without an npm install.
+// The node build stages the same asset through node-assets instead of embedding, so only check bun builds.
+if (!nodeBuild) {
+  const { resolveOpencodePty } = await import("./opencode-pty")
+  const asset = await resolveOpencodePty({ platform: process.platform, arch: process.arch })
+  if (asset) {
+    const [executable, daemon] = await Promise.all([fs.readFile(binary), fs.readFile(asset.source)])
+    if (!executable.includes(daemon))
+      throw new Error(`Compiled binary does not embed the persistent-pty daemon ${asset.version}`)
+  }
+}
+
+const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "redsun-service-smoke-")))
 const env = {
   ...process.env,
   HOME: root,
   USERPROFILE: root,
-  OPENCODE_DB: path.join(root, "opencode.db"),
+  OPENCODE_DB: path.join(root, "redsun.db"),
+  OPENCODE_CONFIG: undefined,
+  OPENCODE_CONFIG_DIR: undefined,
+  OPENCODE_CONFIG_CONTENT: "{}",
+  OPENCODE_CONFIG_PROJECT_DISABLE: "false",
+  OPENCODE_DISABLE_PROJECT_CONFIG: "false",
+  OPENCODE_DISABLE_FILEWATCHER: "false",
+  OPENCODE_DISABLE_MODELS_FETCH: "true",
+  OPENCODE_PASSWORD: undefined,
+  OPENCODE_PTY_BIN: undefined,
   OPENCODE_TEST_HOME: root,
   XDG_CACHE_HOME: path.join(root, "cache"),
   XDG_CONFIG_HOME: path.join(root, "config"),
@@ -31,7 +53,7 @@ const processes: Array<ReturnType<typeof Bun.spawn>> = []
 const errors: Array<Promise<string>> = []
 let failure: unknown
 try {
-  await fs.mkdir(path.join(root, ".opencode", "plugins"), { recursive: true })
+  await fs.mkdir(path.join(root, ".redsun", "plugins"), { recursive: true })
   spawnService()
   spawnService()
   const registration = await waitForRegistration()
@@ -51,9 +73,9 @@ try {
     signal: AbortSignal.timeout(5_000),
   })
   if (tokenOpenApi.status !== 200) throw new Error("Compiled application rejected query authentication")
-  await verifyWebUi(info.url)
+  await verifyNoWebUi(info.url, headers)
   if ((await pluginIDs(info.url, headers)).includes("smoke")) throw new Error("Smoke plugin existed before creation")
-  const plugin = path.join(root, ".opencode", "plugins", "smoke.ts")
+  const plugin = path.join(root, ".redsun", "plugins", "smoke.ts")
   await fs.writeFile(plugin, pluginSource())
   await waitForPlugin(info.url, headers, plugin)
 
@@ -111,7 +133,7 @@ function spawnService() {
 }
 
 async function waitForRegistration() {
-  const directory = path.join(root, "state", "opencode")
+  const directory = path.join(root, "state", "redsun")
   for (let attempt = 0; attempt < 400; attempt++) {
     const files = await fs.readdir(directory).catch(() => [])
     const file = files.find(
@@ -123,16 +145,9 @@ async function waitForRegistration() {
   throw new Error("Compiled service did not publish registration")
 }
 
-// Reads the web UI from the binary's embedded archive: the shell, and the entry script it names.
-async function verifyWebUi(url: string) {
-  const shell = await fetch(url, { signal: AbortSignal.timeout(5_000) })
-  const html = await shell.text()
-  if (shell.status !== 200 || !html.includes("<html")) throw new Error("Compiled service did not serve the web UI")
-  const script = html.match(/<script[^>]*\bsrc="(\/_assets\/[^"]+\.js)"/)?.[1]
-  if (!script) throw new Error("Compiled web UI names no entry script")
-  const entry = await fetch(new URL(script, url), { signal: AbortSignal.timeout(5_000) })
-  if (entry.status !== 200 || (await entry.text()).length === 0)
-    throw new Error(`Compiled service did not serve ${script}`)
+async function verifyNoWebUi(url: string, headers: HeadersInit) {
+  const response = await fetch(new URL("/", url), { headers, signal: AbortSignal.timeout(5_000) })
+  if (response.status !== 404) throw new Error("Compiled service exposed the removed web UI")
 }
 
 // Bun once bundled the WebSocket server away, so every upgrade failed only in the compiled binary.

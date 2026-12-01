@@ -5,13 +5,14 @@ import {
   resolveTheme,
   resolveThemeDocument,
   selectTheme,
+  themeModes,
   type HueScale,
   type Mode,
   type ResolvedTheme,
   type ThemeDefinition,
 } from "@opencode/theme/tui"
-import { getOpenCode2Theme, parseTheme, type ThemeDocumentSource } from "../../../src/theme"
-import { getOpenCodeTheme } from "../../fixture/opencode-v2-theme"
+import { allThemes, getOpenCode2Theme, parseTheme, type ThemeDocumentSource } from "../../../src/theme"
+import { getOpenCodeTheme, getOpenCodeClassicTheme } from "../../fixture/opencode-v2-theme"
 
 const opencodeLight = selectTheme(getOpenCodeTheme(), "light")
 const opencodeDark = selectTheme(getOpenCodeTheme(), "dark")
@@ -73,9 +74,9 @@ test("validates and resolves categorical hues in configured order", () => {
   expect(theme.categorical[2]).toBe(theme.hue.interactive)
   expect(theme.surface("dialog").categorical).toBe(theme.categorical)
   expect(() => resolveSource(complete("light", { categorical: [] }), "light")).toThrow("Invalid theme")
-  expect(() =>
-    resolveSource(complete("light", { categorical: ["magenta"] as never }), "light"),
-  ).toThrow("Invalid theme")
+  expect(() => resolveSource(complete("light", { categorical: ["magenta"] as never }), "light")).toThrow(
+    "Invalid theme",
+  )
 })
 
 test("pins categorical entries given as a hue step or a literal color", () => {
@@ -113,10 +114,10 @@ test("resolves arbitrary hue names across aliases, categorical colors, and token
 })
 
 test("validates hue relationships in every provided mode while parsing", () => {
-  const source = structuredClone(getOpenCodeTheme()) as ThemeDocumentSource
+  const source = structuredClone(getOpenCodeClassicTheme()) as ThemeDocumentSource
   const darkMode = source.dark as Record<string, unknown>
   darkMode.hue = { ...(darkMode.hue as Record<string, unknown>), accent: "$hue.missing" }
-  const missingSemantic = structuredClone(getOpenCodeTheme()) as ThemeDocumentSource
+  const missingSemantic = structuredClone(getOpenCodeClassicTheme()) as ThemeDocumentSource
   const lightMode = missingSemantic.light as Record<string, unknown>
   const lightHues = lightMode.hue as Record<string, unknown>
   delete lightHues.neutral
@@ -158,9 +159,7 @@ test("draws paste chip text dark in dark mode and light in light mode", () => {
 
 test("rejects incomplete themes instead of merging defaults", () => {
   expect(() => resolveSource({ light: { hue: light.hue } }, "light")).toThrow("Invalid theme")
-  expect(() => resolveSource({ light: { ...light, categorical: undefined } }, "light")).toThrow(
-    "Invalid theme",
-  )
+  expect(() => resolveSource({ light: { ...light, categorical: undefined } }, "light")).toThrow("Invalid theme")
 })
 
 test("resolves independent definitions and hue aliases", () => {
@@ -204,16 +203,11 @@ test("resolves independent definitions and hue aliases", () => {
 })
 
 test("resolves base hue aliases and rejects circular hue aliases", () => {
-  const aliased = resolveTheme(
-    {
-      ...light,
-      hue: { ...light.hue, blue: "$hue.red", purple: "$hue.blue" },
-    },
-  )
-  const overridden = resolveSource(
-    complete("light", { hue: { ...light.hue, blue: "$hue.red" } }),
-    "light",
-  )
+  const aliased = resolveTheme({
+    ...light,
+    hue: { ...light.hue, blue: "$hue.red", purple: "$hue.blue" },
+  })
+  const overridden = resolveSource(complete("light", { hue: { ...light.hue, blue: "$hue.red" } }), "light")
   const aliasedHues = allHues(aliased)
   const overriddenHues = allHues(overridden)
 
@@ -227,27 +221,23 @@ test("resolves base hue aliases and rejects circular hue aliases", () => {
   expect(aliased.source(aliasedHues.blue[500])).toEqual({ hue: "blue", step: 500 })
   expect(aliased.source(aliasedHues.purple[500])).toEqual({ hue: "purple", step: 500 })
   expect(() =>
-    resolveTheme(
-      {
-        ...light,
-        hue: { ...light.hue, red: "$hue.blue", blue: "$hue.red" },
-      },
-    ),
+    resolveTheme({
+      ...light,
+      hue: { ...light.hue, red: "$hue.blue", blue: "$hue.red" },
+    }),
   ).toThrow("Circular hue reference: red -> blue -> red")
 })
 
 test("steps by hue source when adjacent colors have equal values", () => {
   if (typeof light.hue.gray !== "object") throw new Error("Expected a concrete gray scale")
-  const theme = resolveTheme(
-    {
-      ...light,
-      hue: {
-        ...light.hue,
-        gray: { ...light.hue.gray, 200: "#eee8d5", 300: "#eee8d5", 400: "#d3d7c6" },
-        neutral: "$hue.gray",
-      },
+  const theme = resolveTheme({
+    ...light,
+    hue: {
+      ...light.hue,
+      gray: { ...light.hue.gray, 200: "#eee8d5", 300: "#eee8d5", 400: "#d3d7c6" },
+      neutral: "$hue.gray",
     },
-  )
+  })
 
   expect(theme.hue.neutral[200]).not.toBe(theme.hue.neutral[300])
   expect(theme.hue.neutral[200].equals(theme.hue.neutral[300])).toBeTrue()
@@ -318,6 +308,43 @@ test("defaults faint text to muted unless a theme sets it", () => {
   expect(explicit.text.faint.toInts()).toEqual([18, 52, 86, 255])
 })
 
+test("defaults the text selection to the focused primary action unless a theme sets it", () => {
+  const fallback = resolveTheme(light)
+  const explicit = resolveTheme({
+    ...light,
+    text: { ...light.text, selection: "#123456" },
+    background: { ...light.background, selection: "#abcdef" },
+  })
+
+  expect(fallback.text.selection).toBe(fallback.text.action.primary.focused)
+  expect(fallback.background.selection).toBe(fallback.background.action.primary.focused)
+  expect(fallback.background.selection.equals(fallback.text.selection)).toBeFalse()
+  expect(explicit.text.selection.toInts()).toEqual([18, 52, 86, 255])
+  expect(explicit.background.selection.toInts()).toEqual([171, 205, 239, 255])
+})
+
+test("resolves an opaque text selection in every built-in theme, readable in the default ones", () => {
+  const contrast = (a: RGBA, b: RGBA) => {
+    const luminance = (color: RGBA) =>
+      [color.r, color.g, color.b]
+        .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index]!, 0)
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (high! + 0.05) / (low! + 0.05)
+  }
+  const failures = Object.entries(allThemes()).flatMap(([name, source]) => {
+    const document = parseTheme(source, name)
+    return themeModes(document).flatMap((mode) => {
+      const theme = resolveThemeDocument(document, mode)
+      const ratio = contrast(theme.text.selection, theme.background.selection)
+      const readable = !["opencode", "system"].includes(name) || ratio >= 4.5
+      return theme.background.selection.a === 1 && readable ? [] : [`${name} ${mode}: ${ratio.toFixed(2)}`]
+    })
+  })
+
+  expect(failures).toEqual([])
+})
+
 test("resolves dialog surfaces from direct colors", () => {
   const theme = resolveSource(
     {
@@ -336,19 +363,17 @@ test("resolves dialog surfaces from direct colors", () => {
 })
 
 test("resolves transparent colors", () => {
-  const theme = resolveSource(complete("light", {
-    background: { ...light.background, formfield: { base: "transparent" } },
-  }))
+  const theme = resolveSource(
+    complete("light", {
+      background: { ...light.background, formfield: { base: "transparent" } },
+    }),
+  )
   expect(theme.background.formfield.base.toInts()).toEqual([0, 0, 0, 0])
 })
 
 test("reports theme decoding failures as native errors", () => {
   expect(() =>
-    resolveSource(
-      complete("light", { text: { ...light.text, base: "opaque" } }) as never,
-      "light",
-      "custom",
-    ),
+    resolveSource(complete("light", { text: { ...light.text, base: "opaque" } }) as never, "light", "custom"),
   ).toThrow('Invalid theme: custom "opaque" is an invalid value')
 })
 
@@ -405,20 +430,16 @@ test("rejects missing and circular references", () => {
 
 test("validates complete hues, resolved groups, and hue-only syntax", () => {
   expect(() =>
-    resolveTheme(
-      {
-        ...light,
-        hue: { ...light.hue, accent: "$hue.missing" },
-      } as unknown as ThemeDefinition,
-    ),
+    resolveTheme({
+      ...light,
+      hue: { ...light.hue, accent: "$hue.missing" },
+    } as unknown as ThemeDefinition),
   ).toThrow("$hue.missing")
   expect(() =>
-    resolveTheme(
-      {
-        ...light,
-        syntax: { ...light.syntax, keyword: "$text.base" },
-      } as unknown as ThemeDefinition,
-    ),
+    resolveTheme({
+      ...light,
+      syntax: { ...light.syntax, keyword: "$text.base" },
+    } as unknown as ThemeDefinition),
   ).toThrow("$text.base")
 })
 

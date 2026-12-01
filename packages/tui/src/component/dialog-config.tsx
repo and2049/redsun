@@ -454,7 +454,8 @@ export function DialogConfig(props: { current?: string }) {
       },
       setting.backend ? backend() : config.data,
     )
-    if (setting.path.join(".") === "theme.name") return current ?? themes.selected
+    // The theme context resolves aliases and missing themes, so it names what is actually shown.
+    if (setting.path.join(".") === "theme.name") return themes.selected
     return current ?? setting.default
   }
   const values = (setting: Setting) =>

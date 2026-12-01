@@ -158,7 +158,13 @@ export function sessionFixture(): FetchHandler {
       time: { created: 21_000 },
       content: [
         // Streaming state renders the pending row with the live spinner.
-        { type: "tool", id: "tool-2", name: "edit", state: { status: "streaming", input: "" }, time: { created: 21_000 } },
+        {
+          type: "tool",
+          id: "tool-2",
+          name: "edit",
+          state: { status: "streaming", input: "" },
+          time: { created: 21_000 },
+        },
       ],
     },
   ]

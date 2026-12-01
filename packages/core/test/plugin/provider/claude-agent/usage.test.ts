@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import type { ClaudeIO } from "@opencode/core/plugin/provider/claude-agent/claude/io"
 import { ClaudeUsageReport } from "@opencode/core/plugin/provider/claude-agent/usage"
+import os from "node:os"
+import path from "node:path"
+
+const io = { which: () => "/usr/bin/claude", env: () => ({}) } as unknown as ClaudeIO.Interface
 
 // Captured from `claude -p /usage --output-format json` on Claude Code 2.1.319 (2026-11-09).
 const LIVE = [
@@ -35,7 +39,7 @@ describe("ClaudeUsageReport", () => {
   })
 
   test("sends /usage as a command the CLI answers locally, not as verbatim model input", () => {
-    const io: ClaudeIO.Interface = {
+    const local: ClaudeIO.Interface = {
       which: () => "/usr/bin/claude",
       env: () => ({}),
       spawn: () => {
@@ -44,7 +48,7 @@ describe("ClaudeUsageReport", () => {
     } as unknown as ClaudeIO.Interface
     const options = ClaudeUsageReport.options({
       executable: "/usr/bin/claude",
-      io,
+      io: local,
       connection: {},
       abortController: new AbortController(),
     })
@@ -54,5 +58,39 @@ describe("ClaudeUsageReport", () => {
     expect(options.persistSession).toBe(false)
     expect(options.mcpServers).toEqual({})
     expect(options.tools).toEqual([])
+  })
+
+  // REDSUN: chats rotate through a configDir list and new chats start on the folder that last worked,
+  // so the usage report has to read that folder's plan windows, not just the first configured one.
+  test("reads the account folder chats rotate to, not just the first configured one", () => {
+    const env = ClaudeUsageReport.accountEnv({
+      base: { CLAUDE_CONFIG_DIR: "/accounts/a" },
+      dirs: [path.resolve("/accounts/a"), path.resolve("/accounts/b")],
+      last: path.resolve("/accounts/b"),
+      io,
+    })
+    expect(env).toEqual({ CLAUDE_CONFIG_DIR: path.resolve("/accounts/b") })
+  })
+
+  test("a last account the config no longer lists falls back to the provider's own folder", () => {
+    const env = ClaudeUsageReport.accountEnv({
+      base: { CLAUDE_CONFIG_DIR: path.resolve("/accounts/a") },
+      dirs: [path.resolve("/accounts/a")],
+      last: path.resolve("/gone"),
+      io,
+    })
+    expect(env).toEqual({ CLAUDE_CONFIG_DIR: path.resolve("/accounts/a") })
+  })
+
+  test("leaves the default folder unnamed, as chats do, so Claude Code's state file does not move", () => {
+    const home = path.join(os.homedir(), ".claude")
+    const named = { ...io, env: () => ({}) } as unknown as ClaudeIO.Interface
+    const env = ClaudeUsageReport.accountEnv({ base: { CLAUDE_CONFIG_DIR: home }, dirs: [home], last: home, io: named })
+    expect(env).toEqual({})
+  })
+
+  test("without a configDir list the query runs on the environment as before", () => {
+    const env = ClaudeUsageReport.accountEnv({ base: {}, dirs: [], io })
+    expect(env).toEqual({})
   })
 })

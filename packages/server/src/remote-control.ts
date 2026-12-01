@@ -352,13 +352,14 @@ export const make = Effect.fnUntraced(function* (
   const current = (principal: { id: string; epoch: number }) =>
     state.enabled && epoch === principal.epoch && state.credentials.some((entry) => entry.credentialID === principal.id)
   let previous = ""
-  yield* Effect.gen(function* () {
+  const publishStatus = Effect.gen(function* () {
     const value = status()
     const key = JSON.stringify(value)
     if (key === previous) return
     previous = key
     yield* publish(value)
-  }).pipe(Effect.repeat(Schedule.spaced("1 second")), Effect.forkScoped)
+  })
+  if (file) yield* publishStatus.pipe(Effect.repeat(Schedule.spaced("1 second")), Effect.forkScoped)
   const policy = (enabled: boolean) =>
     lock
       .withPermits(1)(

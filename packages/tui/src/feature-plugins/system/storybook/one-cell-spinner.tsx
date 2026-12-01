@@ -219,9 +219,7 @@ function OneCellSpinnerStory(props: { context: Plugin.Context }) {
                 </text>
               </Show>
               <box
-                width={
-                  solo() ? Math.min(previewWidth() - 2, stringWidth(LAUNCH_LABEL + LAUNCH_DETAIL) + 7) : "100%"
-                }
+                width={solo() ? Math.min(previewWidth() - 2, stringWidth(LAUNCH_LABEL + LAUNCH_DETAIL) + 7) : "100%"}
                 marginTop={solo() ? 1 : 0}
               >
                 <box height={1} flexDirection="row">

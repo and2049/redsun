@@ -9,6 +9,7 @@ import { FileMutation } from "@opencode/core/file-mutation"
 import { Formatter } from "@opencode/core/formatter"
 import { Location } from "@opencode/core/location"
 import { FileAccess } from "@opencode/core/file-access"
+import { FileWrite } from "@opencode/core/file-write"
 import { Permission } from "@opencode/core/permission"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
@@ -29,6 +30,7 @@ const multieditToolNode = makeLocationNode({
     Tool.node,
     FileAccess.node,
     FileMutation.node,
+    FileWrite.node,
     Environment.node,
     Formatter.node,
     Location.node,
@@ -52,7 +54,7 @@ const withTool = <A, E, R>(directory: string, body: (registry: Tool.Interface) =
   }).pipe(
     Effect.provide(
       AppNodeBuilder.build(
-        LayerNode.group([Tool.node, FileAccess.node, FileMutation.node, multieditToolNode]),
+        LayerNode.group([Tool.node, FileAccess.node, FileMutation.node, FileWrite.node, multieditToolNode]),
         [
           Environment.node.replace(
             transformEnvironmentFiles((files) => ({
@@ -82,9 +84,7 @@ const withFile = <A, E, R>(content: string, body: (paths: { dir: string; target:
     Effect.promise(() => tmpdir()),
     (tmp) => {
       const target = path.join(tmp.path, "sample.txt")
-      return Effect.promise(() => fs.writeFile(target, content)).pipe(
-        Effect.andThen(body({ dir: tmp.path, target })),
-      )
+      return Effect.promise(() => fs.writeFile(target, content)).pipe(Effect.andThen(body({ dir: tmp.path, target })))
     },
     (tmp) => Effect.promise(() => tmp[Symbol.asyncDispose]()),
   )
@@ -137,6 +137,34 @@ describe("RedsunMultiedit", () => {
           expect(writes).toHaveLength(0)
         }),
       ),
+    ),
+  )
+
+  it.live("refuses an invalid UTF-8 file without writing anything", () =>
+    Effect.acquireUseRelease(
+      Effect.promise(() => tmpdir()),
+      (tmp) => {
+        const target = path.join(tmp.path, "sample.bin")
+        const bytes = Buffer.from([0x61, 0xff, 0xfe, 0x62, 0x0a])
+        return Effect.promise(() => fs.writeFile(target, bytes)).pipe(
+          Effect.andThen(
+            withTool(tmp.path, (registry) =>
+              Effect.gen(function* () {
+                const settled = yield* executeTool(
+                  registry,
+                  call({ path: "sample.bin", edits: [{ oldString: "a", newString: "first" }] }, "call-invalid-utf8"),
+                )
+                expect(settled.status).toBe("error")
+                expect(settled.error?.message).toContain("file is not valid UTF-8")
+                // Refusing beats rewriting it as text: that would replace every non-UTF-8 byte with U+FFFD.
+                expect(Buffer.compare(yield* Effect.promise(() => fs.readFile(target)), bytes)).toBe(0)
+                expect(writes).toHaveLength(0)
+              }),
+            ),
+          ),
+        )
+      },
+      (tmp) => Effect.promise(() => tmp[Symbol.asyncDispose]()),
     ),
   )
 

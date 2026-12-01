@@ -7,6 +7,7 @@ import { Document, Info } from "@opencode/schema/config"
 import { Effect, Layer, Stream } from "effect"
 import { SkillPlugin } from "@opencode/core/plugin/skill"
 import { Skill } from "@opencode/core/skill"
+import { Flag } from "@opencode/core/flag"
 import { testEffect } from "../lib/effect"
 import { host } from "./host"
 
@@ -39,7 +40,7 @@ describe("SkillPlugin.Plugin", () => {
             reload: skill.reload,
           },
         }),
-      ).pipe(Effect.provide(config()))
+      ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()))
       const skills = yield* skill.list()
       const report = skills.find((item) => item.id === "report")
 
@@ -74,14 +75,14 @@ describe("SkillPlugin.Plugin", () => {
             app: { name: "test", ...app },
             skill: { list: () => Effect.die("unused skill.list"), transform: skill.transform, reload: skill.reload },
           }),
-        ).pipe(Effect.provide(config()))
+        ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()))
 
       yield* setup({ version: "1.2.3", channel: "beta" })
       const redsun = (yield* skill.list()).find((item) => item.id === "redsun")!
       expect(String(redsun.path)).toBe(path.join(directory, "SKILL.md"))
       expect(redsun.content).toContain(directory)
       expect(redsun.content).not.toContain(SkillPlugin.DOCS_PLACEHOLDER)
-      expect(yield* Effect.promise(() => fs.readFile(page, "utf8"))).toContain("# TUI")
+      expect(yield* Effect.promise(() => fs.readFile(page, "utf8"))).toContain("# Building TUI plugins")
       expect(yield* Effect.promise(() => fs.readFile(path.join(directory, "SKILL.md"), "utf8"))).toBe(redsun.content)
 
       yield* Effect.promise(() => fs.rm(page))
@@ -115,6 +116,7 @@ describe("SkillPlugin.Plugin", () => {
       Effect.provide(
         config(["package-plugin", "-disabled", "local.ts", { package: "package-plugin", options: { enabled: true } }]),
       ),
+      Effect.provide(Flag.testLayer()),
     ),
   )
 })

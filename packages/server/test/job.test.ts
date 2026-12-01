@@ -29,10 +29,7 @@ it.live("lists background jobs by session, kind, and descendants until completio
     const captured = yield* Deferred.make<Job.Interface>()
     const jobNode = makeGlobalNode({
       service: Job.Service,
-      layer: Layer.effect(
-        Job.Service,
-        Job.make.pipe(Effect.tap((service) => Deferred.succeed(captured, service))),
-      ),
+      layer: Layer.effect(Job.Service, Job.make.pipe(Effect.tap((service) => Deferred.succeed(captured, service)))),
       deps: [Database.node],
     })
     const handler = yield* ServerFetch.make(
@@ -112,7 +109,7 @@ it.live("lists background jobs by session, kind, and descendants until completio
 
     yield* jobs.start({
       id: "img_other",
-      type: "experimental_image_generate",
+      type: "generate_image",
       title: "diagram",
       recovery: { kind: "image", sessionID: otherID, path: "/tmp/diagram", model: "openai/gpt-image-1" },
       run: Deferred.await(imageGate),
