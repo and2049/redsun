@@ -234,8 +234,10 @@ const themeContext = createSimpleContext({
     themePerformance.set("Init", `${(performance.now() - initStarted).toFixed(2)} ms`)
     const current = createComponentTheme(tokens)
 
+    // Selections keep OpenTUI's native colour swap, which reads as well as the text itself. The theme's
+    // `selection` tokens fall back to the focused primary action, too low in contrast for selected text
+    // in several built-in themes, so `renderer.setSelectionColors` is deliberately not called.
     createEffect(() => renderer.setBackgroundColor(tokens().background.base))
-    createEffect(() => renderer.setSelectionColors(tokens().background.selection, tokens().text.selection))
 
     createEffect(() => {
       if (!terminalBackground()) return

@@ -3,6 +3,7 @@ import { Effect, FileSystem } from "effect"
 import path from "node:path"
 import { Global } from "@opencode/util/global"
 import type { TuiInput } from "../../src/app"
+import { takeDraft } from "../../src/component/prompt/draft-stash"
 import type { Config } from "../../src/config"
 import { tmpdir } from "./fixture"
 import { createEventStream, createFetch, type FetchHandler } from "./tui-client"
@@ -24,6 +25,9 @@ export async function createAppFixture(
   } = {},
 ) {
   const { run } = await import("../../src/app")
+  // An unmounting prompt stashes its draft process-wide, and tests may read it after their app ends, so it
+  // is dropped here: a new app's home prompt must not start with the text a previous test left behind.
+  takeDraft(undefined)
   const root = await tmpdir()
   const setup =
     input.setup ??
