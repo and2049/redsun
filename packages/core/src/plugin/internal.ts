@@ -216,6 +216,11 @@ export type Requirements = LayerNode.Output<typeof requirements>
 export type InternalPlugin = Plugin<Requirements | Scope.Scope>
 
 const pre = [
+  // Hooks run in registration order. The repair resolves tool aliases (`bash` to `shell`), so every hook that
+  // matches on a tool name must register after it; the fold must precede it, because the repair prunes the
+  // undeclared keys the fold reads.
+  RedsunMultiedit.LegacyFoldPlugin,
+  ToolInputRepairPlugin.Plugin,
   ConfigWorktreePlugin.Plugin,
   ConfigMcpPlugin.Plugin,
   McpCodeModeDefaultsPlugin.Plugin,
@@ -294,8 +299,6 @@ const post = [
   RedsunAttribution.Plugin,
   RedsunTodo.Plugin,
   RedsunMultiedit.Plugin,
-  RedsunMultiedit.LegacyFoldPlugin,
-  ToolInputRepairPlugin.Plugin,
   // Last: it copies the system parts every plugin above pushed into Claude Code's appended instructions.
   ClaudeInstructions.Plugin,
 ] as const satisfies readonly InternalPlugin[]

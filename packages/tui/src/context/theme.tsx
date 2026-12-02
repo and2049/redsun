@@ -235,6 +235,7 @@ const themeContext = createSimpleContext({
     const current = createComponentTheme(tokens)
 
     createEffect(() => renderer.setBackgroundColor(tokens().background.base))
+    createEffect(() => renderer.setSelectionColors(tokens().background.selection, tokens().text.selection))
 
     createEffect(() => {
       if (!terminalBackground()) return

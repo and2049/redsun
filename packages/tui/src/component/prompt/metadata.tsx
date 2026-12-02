@@ -101,6 +101,18 @@ export function PromptMetadataRow(props: {
                 </>
               )}
             </Show>
+            <Show when={layout().speed}>
+              {(speed) => (
+                <>
+                  <text flexShrink={0} fg={fade(theme.text.muted, props.modelAlpha)}>
+                    ·
+                  </text>
+                  <text flexShrink={0} fg={fade(props.muted ? theme.text.muted : theme.text.base, props.modelAlpha)}>
+                    {speed()}
+                  </text>
+                </>
+              )}
+            </Show>
             <Show when={layout().worker !== undefined}>
               <text fg={fade(theme.text.muted, props.modelAlpha)}>·</text>
               <Show
@@ -142,18 +154,6 @@ export function PromptMetadataRow(props: {
                         </>
                       )}
                     </Show>
-                  </>
-                )}
-              </Show>
-              <Show when={layout().speed}>
-                {(speed) => (
-                  <>
-                    <text flexShrink={0} fg={fade(theme.text.muted, props.modelAlpha)}>
-                      ·
-                    </text>
-                    <text flexShrink={0} fg={fade(props.muted ? theme.text.muted : theme.text.base, props.modelAlpha)}>
-                      {speed()}
-                    </text>
                   </>
                 )}
               </Show>
@@ -248,8 +248,8 @@ function text(input: Layout) {
     ...(input.model ? [...(input.agent ? ["·"] : []), input.model] : []),
     ...(input.provider ? [input.provider] : []),
     ...(input.variant ? ["·", input.variant] : []),
-    ...worker,
     ...(input.speed ? ["·", input.speed] : []),
+    ...worker,
     ...(input.limit ? [` ${input.limit}`] : []),
   ].join(" ")
 }

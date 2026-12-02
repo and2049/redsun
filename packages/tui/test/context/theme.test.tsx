@@ -142,3 +142,48 @@ test("removing theme or theme.name from config reverts to the default theme", as
     app.renderer.destroy()
   }
 })
+
+test("draws text selections in the active theme's selection colours", async () => {
+  await using temporary = await tmpdir()
+  const settings: Info = {}
+  let themes!: ReturnType<typeof useThemes>
+  function Probe() {
+    themes = useThemes()
+    return null
+  }
+  const app = await testRender(() => (
+    <TestTuiContexts paths={{ state: temporary.path }}>
+      <ConfigProvider
+        config={createTuiResolvedConfig(settings)}
+        service={{
+          get: async () => settings,
+          update: async (update) => {
+            update(settings)
+            return settings
+          },
+        }}
+      >
+        <ThemeProvider source={emptyThemeSource}>
+          <Probe />
+        </ThemeProvider>
+      </ConfigProvider>
+    </TestTuiContexts>
+  ))
+
+  try {
+    app.renderer.start()
+    await app.waitForFrame(() => themes !== undefined)
+    const applied: unknown[][] = []
+    const original = app.renderer.setSelectionColors.bind(app.renderer)
+    app.renderer.setSelectionColors = (bg, fg) => {
+      applied.push([bg, fg])
+      original(bg, fg)
+    }
+    expect(themes.select("gruvbox")).toBeTrue()
+    await app.renderOnce()
+    const tokens = themes.currentTokens()
+    expect(applied.at(-1)).toEqual([tokens.background.selection, tokens.text.selection])
+  } finally {
+    app.renderer.destroy()
+  }
+})

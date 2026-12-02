@@ -22,7 +22,6 @@ export const experiments: Experiment[] = [
     id: "new-designs",
     title: "New designs",
     description: "Preview the new TUI designs",
-    default: true,
   },
   {
     id: "client-mcp",
@@ -32,7 +31,7 @@ export const experiments: Experiment[] = [
   {
     id: "session-find",
     title: "Find in session",
-    description: "Search the open session's messages with /find or <leader>f",
+    description: "Search the open session's messages with /find or super+f",
   },
 ]
 
