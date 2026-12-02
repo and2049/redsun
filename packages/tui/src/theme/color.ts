@@ -1,8 +1,6 @@
 export { ansiToRgba } from "@opencode/theme/tui/v1"
 import { RGBA } from "@opentui/core"
 
-
-
 export function tint(base: RGBA, overlay: RGBA, alpha: number): RGBA {
   const r = base.r + (overlay.r - base.r) * alpha
   const g = base.g + (overlay.g - base.g) * alpha

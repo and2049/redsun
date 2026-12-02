@@ -2,7 +2,8 @@ import path from "path"
 
 export const ROOT = "services/site/src/docs/content"
 export const DOCS_URL = "https://opencode.ai/docs"
-// REDSUN: V1 migration guides and the embedding SDK (redsun ships no `@opencode/sdk`) are not vendored.
+// REDSUN: V1 migration guides, the embedding SDK (redsun ships no `@opencode/sdk`), and the hosted
+// Enterprise workspace are not vendored.
 export const EXCLUDED = [
   /^console(\/|$)/,
   /^index$/,
@@ -10,6 +11,7 @@ export const EXCLUDED = [
   /^build\/sdk(\/|$)/,
   // Desktop GUI plugins; redsun ships no desktop app.
   /^build\/plugins\/gui(\/|$)/,
+  /^enterprise$/,
 ]
 
 export const excluded = (id: string) => EXCLUDED.some((pattern) => pattern.test(id))
@@ -117,7 +119,7 @@ export const SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
   plugins: ["Desktop"],
   "build/plugins/server": ["Support V1"],
   "cli/commands": ["mini"],
-  "cli/config": ["Mini"],
+  "cli/config": ["Mini", "Legacy `tui.json`"],
   "cli/index": ["Mini"],
   "cli/keybinds": ["Mini"],
   compaction: ["Migration"],

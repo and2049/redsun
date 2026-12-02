@@ -93,7 +93,7 @@ export class Tracker {
     const codeMode = input.codeMode === undefined ? previous?.codeMode : input.codeMode?.summary
     if (input.codeMode !== undefined && JSON.stringify(codeMode) !== JSON.stringify(previous?.codeMode)) {
       const text = !input.codeMode
-        ? "Code Mode tools are no longer available. Do not use any previously listed Code Mode tools."
+        ? "The `execute` tool is no longer available. Permitted Code Mode tools are now available as direct tool calls."
         : previous?.codeMode === undefined
           ? input.codeMode.render()
           : input.codeMode.update(previous.codeMode)

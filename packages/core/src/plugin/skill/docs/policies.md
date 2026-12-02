@@ -164,7 +164,7 @@ bare integration ID: the signed-out free tier is `opencode`, an `ANTHROPIC_API_K
 environment variable is `anthropic`, and a provider from `redsun.json` is its
 provider ID.
 
-This MDM policy requires one Console workspace and nothing else:
+This MDM policy requires one Console workspace and nothing else. See [Enterprise](https://opencode.ai/docs/enterprise) for more examples:
 
 ```jsonc
 {
@@ -308,12 +308,12 @@ Blocked by Acme's policy
 
 Statements follow the connected account.
 
-| Event                       | Result                                             |
-| --------------------------- | -------------------------------------------------- |
-| Console policy changes      | Applied on the next fetch, about once a minute     |
-| Switch to another workspace | Statements replaced with that workspace's          |
-| Disconnect                  | Statements cleared                                 |
-| Console unreachable         | Last statements for that connection stay in effect |
+| Event                       | Result                                              |
+| --------------------------- | --------------------------------------------------- |
+| Console policy changes      | Applied on the next fetch, about every five minutes |
+| Switch to another workspace | Statements replaced with that workspace's           |
+| Disconnect                  | Statements cleared                                  |
+| Console unreachable         | Last statements for that connection stay in effect  |
 
 The Console plugin and the policy plugin cannot be disabled from `plugins`; see
 [plugin control](plugins.md#control).

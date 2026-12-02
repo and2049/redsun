@@ -45,7 +45,7 @@ redsun automatically searches these locations:
 | Project               | `.redsun/skills`                       |
 | Project compatibility | `.claude/skills`, `.agents/skills`     |
 
-For project sources, redsun searches from the current directory up to the project root and includes matching directories at every level.
+For project sources, redsun searches from the current directory to the filesystem root and includes matching directories at every level.
 
 Each source can contain either form:
 
@@ -174,7 +174,7 @@ Sources are registered from lower to higher precedence:
 2. `.claude/skills`, global first and then from the farthest ancestor toward the current directory
 3. `.agents/skills`, global first and then from the farthest ancestor toward the current directory
 4. `~/.config/redsun/skills`
-5. Project `.redsun/skills`, from the project root toward the current directory
+5. Project `.redsun/skills`, from the farthest ancestor toward the current directory
 6. Explicit `skills` config entries, in config priority and array order
 
 Avoid duplicate IDs unless you intend to override an earlier skill.

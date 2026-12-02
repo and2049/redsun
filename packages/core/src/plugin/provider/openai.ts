@@ -4,7 +4,7 @@ import type { SessionRequest } from "@opencode/plugin/effect/session"
 import { registerUsage } from "@opencode/plugin/effect/usage"
 import { readOpenAIUsage } from "./openai-usage.js"
 import { OpenAIModels } from "./openai-models.js"
-import { Deferred, Effect, Option, Schema, Semaphore, Stream } from "effect"
+import { Deferred, Effect, Exit, Option, Schema, Semaphore, Stream } from "effect"
 import type { Server } from "node:http"
 import { App } from "../../app.js"
 import { Config } from "../../config.js"
@@ -16,7 +16,8 @@ import { Provider } from "../../provider.js"
 import { SessionAffinity } from "../../session/affinity.js"
 import type { PluginInternal } from "../internal.js"
 import { configuredSettings } from "./configured.js"
-import { activeCredential } from "./credential-settings.js"
+import { storedCredential } from "./credential-settings.js"
+import { OpenAISubscriptionModels } from "./openai-subscription-models.js"
 import { ProviderRefresh } from "./refresh.js"
 
 const clientID = "app_EMoamEEZ73f0CkXaXp7hrann"
@@ -29,7 +30,8 @@ const pollingSafetyMargin = 3000
 const codexBaseURL = "https://chatgpt.com/backend-api/codex"
 const browserMethodID = Integration.MethodID.make("chatgpt-browser")
 const headlessMethodID = Integration.MethodID.make("chatgpt-headless")
-// Codex rejects gpt-5.5 and older models, including gpt-5.3-codex-spark, for ChatGPT accounts.
+// Used when the catalog has no Codex list: Codex rejects gpt-5.5 and older models, including gpt-5.3-codex-spark,
+// for ChatGPT accounts.
 const codexDisallowed = new Set(["gpt-5.6"])
 // The image models the Codex client generates and edits with on the Codex login.
 const codexImageModels = new Set(["gpt-image-2"])
@@ -81,7 +83,7 @@ const browser = (app: App.Info) =>
           const error = url.searchParams.get("error_description") ?? url.searchParams.get("error")
           const value = url.searchParams.get("code")
           if (error) {
-            Effect.runFork(Deferred.fail(code, new Error(error)))
+            Deferred.doneUnsafe(code, Exit.fail(new Error(error)))
             response
               .writeHead(400, { "Content-Type": "text/html" })
               .end(OauthCallbackPage.error(error, { provider: "ChatGPT" }))
@@ -89,13 +91,13 @@ const browser = (app: App.Info) =>
           }
           if (!value || url.searchParams.get("state") !== state) {
             const message = value ? "Invalid OAuth state" : "Missing authorization code"
-            Effect.runFork(Deferred.fail(code, new Error(message)))
+            Deferred.doneUnsafe(code, Exit.fail(new Error(message)))
             response
               .writeHead(400, { "Content-Type": "text/html" })
               .end(OauthCallbackPage.error(message, { provider: "ChatGPT" }))
             return
           }
-          Effect.runFork(Deferred.succeed(code, value))
+          Deferred.doneUnsafe(code, Exit.succeed(value))
           response
             .writeHead(200, { "Content-Type": "text/html" })
             .end(OauthCallbackPage.success({ provider: "ChatGPT" }))
@@ -271,7 +273,7 @@ export const OpenAIPlugin = define({
     })
 
     const load = Effect.fn("OpenAIPlugin.load")(function* () {
-      const { credential } = yield* activeCredential(ctx, "openai")
+      const { credential } = yield* storedCredential(ctx, "openai")
       const previous = chatgpt
       chatgpt =
         credential?.type === "oauth" &&
@@ -294,6 +296,8 @@ export const OpenAIPlugin = define({
       methods: [browserMethodID, headlessMethodID],
       read: readOpenAIUsage,
     })
+    // Temporary: the Codex list from models.dev, see openai-subscription-models.ts.
+    const plan = yield* OpenAISubscriptionModels.track("openai-codex", ctx.provider.reload())
     // Config applies after provider plugins, so read it here: a custom baseURL may not decode zstd.
     const configured = yield* configuredSettings(Provider.ID.openai)
     yield* ctx.provider.transform((providers) => {
@@ -321,6 +325,14 @@ export const OpenAIPlugin = define({
         // subscription covers usage, so hide the rest and zero the cost.
         models.update(model.providerID, model.id, (draft) => {
           if (!chatgpt) return
+          if (plan.current) {
+            if (plan.current.has(draft.id)) {
+              draft.cost = []
+              if (draft.type === undefined || draft.type === "chat")
+                draft.limit = { ...draft.limit, ...OpenAIModels.limit(windows.get(draft.modelID ?? draft.id), setting) }
+            } else draft.enabled = false
+            return
+          }
           if (Schema.is(Schema.Struct({ mode: Schema.Literal("pro") }))(draft.body?.reasoning)) {
             draft.enabled = false
             return

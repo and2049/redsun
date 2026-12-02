@@ -36,6 +36,7 @@ const permission = Layer.succeed(
     inspect: () => Effect.succeed({ effect: "ask" as const }),
     mode: () => Effect.succeed("normal" as const),
     setMode: () => Effect.void,
+    nested: () => Effect.void,
   }),
 )
 

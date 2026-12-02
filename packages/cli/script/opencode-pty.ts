@@ -16,7 +16,8 @@ type Target = {
 }
 
 const core = createRequire(path.resolve(import.meta.dirname, "../../core/package.json"))
-const pty = createRequire(core.resolve("@opencode/pty/package.json"))
+const packageFile = core.resolve("@opencode/pty/package.json")
+const pty = createRequire(packageFile)
 
 export async function resolveOpencodePty(target: Target): Promise<OpencodePtyAsset | undefined> {
   if (target.platform !== "darwin" && target.platform !== "linux" && target.platform !== "win32") return undefined
@@ -38,6 +39,13 @@ export async function resolveOpencodePty(target: Target): Promise<OpencodePtyAss
     : JSON.parse(await readFile(pty.resolve(`${name}/package.json`), "utf8"))
   if (!manifest || typeof manifest !== "object" || !("version" in manifest) || typeof manifest.version !== "string")
     throw new Error(`Invalid package metadata for ${name}`)
+  if (!local) {
+    const expected: { version: string } = JSON.parse(await readFile(packageFile, "utf8"))
+    if (manifest.version !== expected.version)
+      throw new Error(
+        `${name} version ${manifest.version} does not match @opencode/pty ${expected.version}; install dependencies for the target platform before building`,
+      )
+  }
 
   return {
     source,

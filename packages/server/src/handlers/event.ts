@@ -13,16 +13,19 @@ export const EventHandler = HttpApiBuilder.group(Api, "server.event", (handlers)
     const remote = yield* RemoteService.Service
     return handlers.handleRaw("event.subscribe", (ctx) =>
       Effect.gen(function* () {
-        const connected = {
-          id: Event.ID.create(),
-          type: "server.connected",
-          data: {},
-        } as const
         const principal = yield* Effect.serviceOption(RemoteService.Principal)
         const source = Stream.unwrap(
-          feed
-            .subscribe(ctx.query.types)
-            .pipe(Effect.map((live) => Stream.make(EventFeed.frame(connected)).pipe(Stream.concat(live)))),
+          feed.subscribe(ctx.query.types).pipe(
+            Effect.map((subscription) =>
+              Stream.make(
+                EventFeed.frame({
+                  id: Event.ID.create(),
+                  type: "server.connected",
+                  data: { stream: subscription.id },
+                }),
+              ).pipe(Stream.concat(subscription.events)),
+            ),
+          ),
         )
         const output =
           principal._tag === "None"

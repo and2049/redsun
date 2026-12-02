@@ -53,7 +53,7 @@ Available themes include:
 - `aura`, `ayu`, `carbonfox`, `cobalt2`, `cursor`, `dracula`, `everforest`, `flexoki`
 - `catppuccin`, `catppuccin-frappe`, `catppuccin-macchiato`
 - `github`, `gruvbox`, `kanagawa`, `material`, `matrix`, `mercury`, `monokai`, `nightowl`, `nord`
-- `one-dark`, `opencode`, `orng`, `lucent-orng`, `osaka-jade`, `palenight`, `rosepine`
+- `one-dark`, `opencode`, `opencode-classic`, `orng`, `lucent-orng`, `osaka-jade`, `palenight`, `rosepine`
 - `solarized`, `synthwave84`, `tokyonight`, `vercel`, `vesper`, `zenburn`
 
 The `system` theme is available when redsun can read your terminal palette.
@@ -217,15 +217,15 @@ palette:
 }
 ```
 
-| Group        | Purpose                                                    |
-| ------------ | ---------------------------------------------------------- |
-| `text`       | Base, muted, faint, action, form-field, and feedback text  |
-| `background` | Base, surfaces, actions, form fields, and feedback fills   |
-| `border`     | Borders                                                    |
-| `scrollbar`  | Scrollbars                                                 |
-| `diff`       | Added, removed, context, highlight, and line-number colors |
-| `syntax`     | Source-code highlighting                                   |
-| `markdown`   | Markdown elements                                          |
+| Group        | Purpose                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| `text`       | Base, muted, faint, selection, action, form-field, and feedback text |
+| `background` | Base, selection, surfaces, actions, form fields, and feedback fills  |
+| `border`     | Borders                                                              |
+| `scrollbar`  | Scrollbars                                                           |
+| `diff`       | Added, removed, context, highlight, and line-number colors           |
+| `syntax`     | Source-code highlighting                                             |
+| `markdown`   | Markdown elements                                                    |
 
 Syntax keys are `comment`, `keyword`, `function`, `variable`, `string`, `number`, `type`, `operator`, and
 `punctuation`. Markdown keys are `text`, `heading`, `link`, `linkText`, `code`, `blockQuote`, `emphasis`, `strong`,

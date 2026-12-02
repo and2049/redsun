@@ -6,7 +6,8 @@ export * as ClaudeUsageReport from "./usage.js"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { registerUsage } from "@opencode/plugin/effect/usage"
 import type { Usage } from "@opencode/plugin/usage"
-import { Effect } from "effect"
+import { Effect, Option, Schema } from "effect"
+import { ClaudeAccounts } from "./claude/accounts.js"
 import type { ClaudeIO } from "./claude/io.js"
 import { ClaudeQueryOptions } from "./claude/query-options.js"
 import { ClaudeSDK } from "./claude/sdk.js"
@@ -62,6 +63,25 @@ export function options(input: {
   }
 }
 
+/**
+ * The folder the isolated `/usage` query runs on. Chats rotate through a `configDir` list and new chats start
+ * on the folder that last worked, so those are the plan windows the next request hits; anything the config no
+ * longer lists falls back to the provider's own folder, and the default folder is left unnamed the same way
+ * chats leave it, so the query never moves Claude Code's state to `~/.claude/.claude.json`.
+ */
+export function accountEnv(input: {
+  readonly base: Readonly<Record<string, string>>
+  readonly dirs: readonly string[]
+  readonly last?: string
+  readonly io: ClaudeIO.Interface
+}) {
+  const dir = input.dirs.find((dir) => dir === input.last)
+  return ClaudeQueryOptions.withoutDefaultFolder(
+    dir === undefined ? input.base : { ...input.base, CLAUDE_CONFIG_DIR: dir },
+    input.io,
+  )
+}
+
 /** An isolated one-shot `/usage` query, handled locally by the CLI without a model request. */
 export async function read(
   io: ClaudeIO.Interface,
@@ -99,11 +119,21 @@ export async function read(
 }
 
 export const register = Effect.fn("ClaudeUsageReport.register")(function* (ctx: Context, io: ClaudeIO.Interface) {
-  const connection = Effect.runPromiseWith(yield* Effect.context<never>())
+  const run = Effect.runPromiseWith(yield* Effect.context<never>())
   yield* registerUsage(ctx, {
     providerID: ClaudeProvider.ID,
     type: "external",
     methods: [ClaudeIntegration.METHOD_ID],
-    read: async (_credential, signal) => read(io, await connection(ClaudeProvider.connection(ctx)), signal),
+    read: (_credential, signal) =>
+      run(
+        Effect.gen(function* () {
+          const base = yield* ClaudeProvider.connection(ctx)
+          const dirs = yield* ClaudeProvider.configDirs(ctx)
+          const last = Option.getOrUndefined(
+            Schema.decodeUnknownOption(Schema.String)(yield* ctx.storage.get(ClaudeAccounts.LAST)),
+          )
+          return yield* Effect.promise(() => read(io, accountEnv({ base, dirs, last, io }), signal))
+        }),
+      ),
   })
 })

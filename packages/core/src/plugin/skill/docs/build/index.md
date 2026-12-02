@@ -1,4 +1,4 @@
-# Intro
+# Build on redsun
 
 Build on top of redsun to create your own
 applications, integrations, and agent experiences without starting from

@@ -1,4 +1,4 @@
-# TUI
+# Building TUI plugins
 
 TUI plugins extend the terminal UI with commands, routes, slots, Markdown renderers, notifications, and local state. A
 TUI plugin is the `./tui` part of a [plugin package](index.md), usually beside a [server
@@ -423,10 +423,10 @@ await context.ui.dialog.select({
 - Escape, `clear()`, or showing another dialog resolves `undefined`.
 - Do not bind `ctrl+n` or `ctrl+p`. The dialog reserves them for navigation, and its own bindings take precedence.
 
-Custom JSX dialogs can set their size and close themselves.
+Custom JSX dialogs can set their size and close themselves. Call `set` after `show`: showing a dialog resets it
+to `medium` and not centered. `medium`, `large` and `xlarge` are 60, 88 and 116 columns wide.
 
 ```tsx
-context.ui.dialog.set({ size: "large", centered: true })
 context.ui.dialog.show(
   () => (
     <box>
@@ -435,6 +435,7 @@ context.ui.dialog.show(
   ),
   () => console.log("closed"),
 )
+context.ui.dialog.set({ size: "large", centered: true })
 context.ui.dialog.clear()
 ```
 
@@ -643,8 +644,8 @@ Expose the TUI plugin through `./tui`; add OpenTUI peers when the plugin renders
     "@opencode/plugin": "latest"
   },
   "peerDependencies": {
-    "@opentui/core": ">=0.6.6",
-    "@opentui/solid": ">=0.6.6",
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
     "solid-js": ">=1.9.0"
   }
 }

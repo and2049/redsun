@@ -34,8 +34,9 @@ below name the page for their topic; the other pages are:
 - `build/`: `index`, `plugins/server`, `plugins/effect`, `plugins/effect/rpc`, `client/effect`
 
 Not vendored: the HTTP API reference, which is generated from the running
-server's `/openapi.json`, and the OpenCode Console pages, which describe an
-upstream hosted service.
+server's `/openapi.json` (the experimental `opencode_api` flag bundles a
+generated copy as this skill's `skill://redsun/api.md` files), and the
+OpenCode Console pages, which describe an upstream hosted service.
 
 Upstream features redsun deliberately does not carry, even though the vendored
 pages still describe them: the `session.panel` slot and `ui.panel` API in
@@ -103,8 +104,6 @@ with `"none"` or `false`.
 Never guess a command ID, default binding, or accepted key syntax. Read
 `cli/keybinds.md`, which lists the current IDs and defaults, before answering
 or editing a binding.
-
-## Configuration
 
 redsun's server and project configuration uses JSON or JSONC. Include the
 upstream schema so the user's editor can validate fields and provide
@@ -211,17 +210,18 @@ Check its status after restarting:
 redsun service status
 ```
 
-## API
+## [API](https://opencode.ai/docs/api)
 
 redsun exposes an HTTP API from its server. The API is described by an
-OpenAPI document available from the running server at `/openapi.json`. The
-API reference is not vendored locally; read `/openapi.json` from the running
-server, or the online reference at <https://opencode.ai/docs/api>.
+OpenAPI document available from the running server at `/openapi.json`, and
+published online at <https://opencode.ai/docs/openapi.json>.
 
-Use redsun's built-in `api` command for local requests. It uses the same
-discovery and authentication flow as the TUI and may start the background
-service when no compatible healthy service is available. It accepts either an
-HTTP method and path or an OpenAPI operation ID.
+Use your built-in tools first (including `tools.opencode.*` and other Code Mode
+namespaces in `search(...)`). Only fall back to `redsun api` for things they
+do not cover: it uses the same discovery and authentication flow as the TUI,
+may start the background service when no compatible healthy service is
+available, and accepts either an HTTP method and path or an OpenAPI operation
+ID.
 
 Call an endpoint with an HTTP method and path:
 
@@ -242,7 +242,7 @@ connected to an explicit server instead of its managed background service, use
 the same configured server and authentication context rather than constructing
 an unauthenticated request separately.
 
-## Client
+## [Client](https://opencode.ai/docs/build/client)
 
 For questions about connecting an application to redsun over the network,
 read `build/client/index.md` before answering.

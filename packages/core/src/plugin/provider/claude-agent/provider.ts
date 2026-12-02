@@ -20,6 +20,7 @@ const CatalogModel = Schema.Struct({
   efforts: Schema.Array(Schema.String),
   contextWindow: Schema.optionalKey(Schema.Number),
   resolvedModel: Schema.optionalKey(Schema.String),
+  hidden: Schema.optionalKey(Schema.Boolean),
 })
 type CatalogModel = typeof CatalogModel.Type
 const Catalog = Schema.Struct({
@@ -59,18 +60,30 @@ export const register = Effect.fn("ClaudeProvider.register")(function* (
         activation: "auto",
         package: Provider.aisdk(PACKAGE),
       },
-      models: current.catalog.models.map((model) => toModel(model, prices)),
+      // REDSUN: hidden rows stay only in the saved catalog, never in the model list, so a saved ID the
+      // CLI no longer lists cannot be picked or run and needs re-selection (user decision 2026-11-09).
+      models: offered(current.catalog).map((model) => toModel(model, prices)),
     })
   })
 
+  const checked = new Set<string>()
   yield* SubscriptionRef.changes(status.state).pipe(
     Stream.runForEach((state) =>
       Effect.gen(function* () {
         if (state.type !== "ready") return
         const baseURL = (yield* connection(ctx)).ANTHROPIC_BASE_URL ?? io.env().ANTHROPIC_BASE_URL
+        // Another project folder may have saved IDs since this one loaded
+        const stored = Schema.decodeUnknownOption(Catalog)(yield* ctx.storage.get(CATALOG_KEY))
         const next = {
           priceSource: priceSource(state.probe.account, baseURL),
-          models: fromClaude(state.probe.models, current.catalog.models),
+          models: fromClaude(state.probe.models, Option.getOrElse(stored, () => current.catalog).models),
+        }
+        const unknown = next.models.filter(
+          (model) => !model.hidden && model.contextWindow === undefined && !checked.has(model.id),
+        )
+        if (state.fromChat && unknown.length > 0) {
+          for (const model of unknown) checked.add(model.id)
+          yield* status.refresh().pipe(Effect.forkScoped)
         }
         if (JSON.stringify(next) === JSON.stringify(current.catalog)) return
         current.catalog = next
@@ -81,8 +94,8 @@ export const register = Effect.fn("ClaudeProvider.register")(function* (
     Effect.forkScoped,
   )
 
-  // Without a saved list there is no model to pick, so the first message that would fill it can never be sent.
-  if (current.catalog.models.length === 0 && (yield* ctx.integration.connection.active(ID))) {
+  // Without an offered model there is nothing to pick, so the first message that would fill the list can never be sent.
+  if (offered(current.catalog).length === 0 && (yield* ctx.integration.connection.active(ID))) {
     yield* status.refresh().pipe(Effect.forkScoped)
   }
 })
@@ -94,23 +107,40 @@ export const connection = Effect.fn("ClaudeProvider.connection")(function* (ctx:
   return ClaudeQueryOptions.connectionEnv({ settings: info.settings, headers: info.headers, body: info.body })
 })
 
+export const configDirs = Effect.fn("ClaudeProvider.configDirs")(function* (ctx: Context) {
+  const provider = yield* ctx.provider.get({ providerID: ID }).pipe(Effect.option)
+  if (Option.isNone(provider)) return []
+  return ClaudeQueryOptions.configDirs(provider.value.data.settings?.configDir)
+})
+
+// Claude Code lists a model under whatever name the chat was started with, and each account caches its own
+// list, so the saved catalog keeps every ID that was ever listed: dropping one here would clobber the catalog
+// another project folder or account saved. The model list still offers only what the current listing names.
+// REDSUN: an ID the listing stops naming is never re-bound to another name for it (user decision 2026-11-09:
+// no alias fallback); its row is retained hidden and the saved reference needs re-selection.
 // Context windows only come from the full check, so a chat's startup report keeps the saved ones.
 function fromClaude(models: readonly ClaudeProbe.Model[], saved: readonly CatalogModel[]): CatalogModel[] {
-  const known = new Map<string, number | undefined>()
-  for (const model of saved) known.set(model.id, model.contextWindow)
-  const result: CatalogModel[] = []
-  for (const model of models) {
-    // "default" follows Claude Code's own default, which can change under a running opencode session
-    if (model.value === "default") continue
-    result.push({
+  // "default" follows Claude Code's own default, which can change under a running opencode session
+  const listed = models.filter((model) => model.value !== "default")
+  const result = new Map<string, CatalogModel>()
+  for (const model of listed) {
+    const own = saved.find((item) => item.id === model.value)
+    result.set(model.value, {
       id: model.value,
       name: model.displayName,
       efforts: model.supportedEffortLevels ?? [],
-      contextWindow: model.contextWindow ?? known.get(model.value),
+      contextWindow: model.contextWindow ?? own?.contextWindow,
       resolvedModel: model.resolvedModel,
     })
   }
-  return result
+  for (const model of saved) {
+    if (!result.has(model.id)) result.set(model.id, { ...model, hidden: true })
+  }
+  return [...result.values()]
+}
+
+function offered(catalog: Catalog): CatalogModel[] {
+  return catalog.models.filter((model) => !model.hidden)
 }
 
 // A subscription covers usage, and a custom base URL or an enterprise gateway can bill anything, so they show no cost.

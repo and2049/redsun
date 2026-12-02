@@ -116,7 +116,7 @@ Use configuration for other process options such as a working directory:
 | `disabled`    | No       | Prevents connection when `true`. Defaults to `false`.                                                        |
 | `codemode`    | No       | Set to `false` to expose tools directly instead of through Code Mode. Defaults to `true`.                    |
 | `timeout`     | No       | Per-server timeout overrides.                                                                                |
-| `protocol`    | No       | `legacy` (default), `auto`, or `2026-07-28`. See [Protocol version](#protocol-version).                      |
+| `protocol`    | No       | `auto` (default), `legacy`, or `2026-07-28`. See [Protocol version](#protocol-version).                      |
 | `pool`        | No       | Share one connection across directories. Defaults to `false`. See [Shared connections](#shared-connections). |
 
 Use `{env:NAME}` for environment substitution. Shell expressions such as `$NAME` are not expanded in JSON strings:
@@ -172,7 +172,7 @@ Use configuration for other options. Store secrets in environment variables rath
 | `disabled` | No       | Prevents connection when `true`. Defaults to `false`.                                                        |
 | `codemode` | No       | Set to `false` to expose tools directly instead of through Code Mode. Defaults to `true`.                    |
 | `timeout`  | No       | Per-server timeout overrides.                                                                                |
-| `protocol` | No       | `legacy` (default), `auto`, or `2026-07-28`. See [Protocol version](#protocol-version).                      |
+| `protocol` | No       | `auto` (default), `legacy`, or `2026-07-28`. See [Protocol version](#protocol-version).                      |
 | `pool`     | No       | Share one connection across directories. Defaults to `false`. See [Shared connections](#shared-connections). |
 
 Use `oauth: false` only when the server exclusively uses an API key or another header credential:
@@ -226,11 +226,11 @@ The prompt appears in `/mcps` and in `redsun mcp auth` while redsun waits for th
 
 redsun identifies itself to the authorization server with the first method that applies:
 
-| Method                                                                                                                                          | Used when                                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Pre-registered client                                                                                                                           | `oauth.client_id` is configured.                                                                |
-| [Client ID Metadata Document](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#client-id-metadata-documents) (CIMD) | The authorization server supports CIMD and public clients, and `oauth.redirect_uri` is not set. |
-| [Dynamic client registration](https://datatracker.ietf.org/doc/html/rfc7591) (DCR)                                                              | Neither of the above applies. redsun registers a client and reuses it on later sign-ins.        |
+| Method                                                                                                                                          | Used when                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pre-registered client                                                                                                                           | `oauth.client_id` is configured.                                                                                                                                             |
+| [Client ID Metadata Document](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#client-id-metadata-documents) (CIMD) | The authorization server supports CIMD and public clients, and `oauth.redirect_uri` is not set.                                                                              |
+| [Dynamic client registration](https://datatracker.ietf.org/doc/html/rfc7591) (DCR)                                                              | Neither of the above applies. redsun registers a client and reuses it on later sign-ins, listening on the port it registered. If that port is taken, redsun registers again. |
 
 An authorization server opts into CIMD through its metadata:
 
@@ -287,8 +287,8 @@ When a provider gives you client credentials, use V2's snake_case OAuth fields:
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `client_id`                | Pre-registered client ID. Takes priority over CIMD and DCR.                                                                                                                               |
 | `client_secret`            | Secret for a confidential client, sent in the token request body. Omit it for public clients.                                                                                             |
-| `scope`                    | Space-delimited scopes to request. Defaults to the scope the server names when it rejects an unauthenticated request.                                                                     |
-| `callback_port`            | Local callback port from `1` through `65535`. Defaults to the `redirect_uri` port, then an available ephemeral port.                                                                      |
+| `scope`                    | Space-delimited scopes to request. Defaults to the scope the server names when it rejects an unauthenticated request. redsun sends the granted scope again when it refreshes the token.   |
+| `callback_port`            | Local callback port from `1` through `65535`. Defaults to the `redirect_uri` port, then the port of a client registered at an earlier sign-in, then an available ephemeral port.          |
 | `redirect_uri`             | Pre-registered loopback URI whose path and port reach the local callback listener. Setting it disables CIMD.                                                                              |
 | `auth_server_metadata_url` | URL of the authorization server's OAuth or OpenID Connect metadata document. Set it when the MCP server does not publish protected resource metadata that names its authorization server. |
 
@@ -332,30 +332,30 @@ Timeouts are positive integer milliseconds. Set defaults under `mcp.timeout`; a 
 
 ## Protocol version
 
-redsun opens every server with the classic MCP `initialize` handshake by default. Set a server's `protocol` to talk to one built on the 2026-07-28 revision:
+redsun probes every server for the 2026-07-28 revision by default and falls back to the classic MCP `initialize` handshake when the server does not support it. Set a server's `protocol` to `legacy` to skip the probe:
 
 ```jsonc title="redsun.jsonc"
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "modern": {
+      "older": {
         "type": "remote",
         "url": "https://mcp.example.com/mcp",
-        "protocol": "auto",
+        "protocol": "legacy",
       },
     },
   },
 }
 ```
 
-| Value        | Behavior                                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `legacy`     | Default. Sends `initialize` and speaks protocol revisions up to 2025-11-25.                                               |
-| `auto`       | Probes with `server/discover` for the 2026-07-28 revision and falls back to `legacy` when the server does not support it. |
-| `2026-07-28` | Requires the 2026-07-28 revision. The connection fails against older servers.                                             |
+| Value        | Behavior                                                                                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`       | Default. Probes with `server/discover` for the 2026-07-28 revision and falls back to `legacy` when the server does not support it, including when a remote server answers the probe with an HTTP 5xx error. |
+| `legacy`     | Sends `initialize` and speaks protocol revisions up to 2025-11-25.                                                                                                                                          |
+| `2026-07-28` | Requires the 2026-07-28 revision. The connection fails against older servers.                                                                                                                               |
 
-Probing a local `legacy` server adds a short-lived extra process and can wait up to the startup timeout when the server ignores unknown requests, so keep `auto` scoped to servers that need it.
+Probing an older local server adds a short-lived extra process and can wait up to the startup timeout when the server ignores unknown requests, so set `legacy` on servers you know predate the 2026-07-28 revision.
 
 ## Shared connections
 
@@ -376,7 +376,7 @@ One redsun server can have many directories open, and each one connects to every
 }
 ```
 
-- Only connections on the 2026-07-28 revision are shared. With `pool` set, an unset `protocol` means `auto`. A server that answers with an older revision, or one set to `legacy`, keeps one connection per directory.
+- Only connections on the 2026-07-28 revision are shared. A server that answers with an older revision, or one set to `legacy`, keeps one connection per directory.
 - Directories share a connection only when everything that changes it matches: the URL, headers, OAuth settings and signed-in account for a remote server, and the command, working directory and environment for a local one. Timeouts and `protocol` must match too. The server's name doesn't need to, but sign-ins are stored per name, so an OAuth server is shared only under the same name.
 - A local server is shared only between directories on this machine, not ones in a workspace. Sharing it across projects needs a fixed `cwd`, such as `"~"`. Without one it runs in each project's folder, so each project gets its own and redsun logs a warning.
 - A shared connection has no roots. When a tool asks for input, the request appears in the directory that called it.

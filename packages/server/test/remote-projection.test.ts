@@ -52,3 +52,29 @@ test("companion synchronization frames conform to their canonical event schemas"
   expect(Schema.is(RemoteControl.Sync)(JSON.parse(frame.slice(6)))).toBe(true)
   expect(frame).not.toContain("not forwarded")
 })
+
+test("companion idle markers preserve outcomes without exposing execution errors", () => {
+  for (const outcome of ["succeeded", "failed", "interrupted"] as const) {
+    const message = Schema.decodeUnknownSync(SessionMessage.Info)({
+      id: "msg_idle",
+      type: "idle",
+      time: { created: 1 },
+      outcome,
+      ...(outcome === "failed" ? { error: { type: "provider", message: "private-provider-error" } } : {}),
+    })
+    const projected = RemoteProjection.message(message)
+    expect(Schema.is(SessionMessage.Info)(projected)).toBe(true)
+    expect(projected).toMatchObject({ type: "idle", outcome })
+    expect(JSON.stringify(projected)).not.toContain("private-provider-error")
+  }
+})
+
+test("provider and model changes synchronize companions without exposing catalog payloads", () => {
+  for (const type of ["provider.updated", "model.updated"]) {
+    const frame = RemoteAccess.eventFrame(
+      `data: ${JSON.stringify({ id: "evt_catalog", created: 1, type, data: { secret: "private-provider-state" } })}\n\n`,
+    )
+    expect(Schema.is(RemoteControl.Sync)(JSON.parse(frame.slice(6)))).toBe(true)
+    expect(frame).not.toContain("private-provider-state")
+  }
+})

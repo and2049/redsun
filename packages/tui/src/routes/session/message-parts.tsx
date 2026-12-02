@@ -13,6 +13,8 @@ import { usePlugin } from "../../plugin/context"
 import { NAVIGATION_TINT, TRANSCRIPT_GUTTER, use } from "./render-context"
 import { tint } from "../../theme/color"
 import { useSessionLinks } from "../../ui/session-link"
+import { FindText, useFindHighlight } from "./find-view"
+import type { FindPart } from "./find"
 
 import { useLanguage } from "../../i18n"
 import { stringWidth } from "../../util/string-width"
@@ -61,6 +63,7 @@ export function reasoningContent(part: SessionMessageAssistantReasoning) {
 export function TextPart(props: {
   last: boolean
   part: SessionMessageAssistantText
+  partID: string
   message: SessionMessageAssistant
 }) {
   const ctx = use()
@@ -71,18 +74,26 @@ export function TextPart(props: {
     ctx.navigationMessage() === props.message.id
       ? tint(theme.background.base, theme.accent, NAVIGATION_TINT)
       : theme.background.base
+  const links = useSessionLinks()
+  const find = useFindHighlight(() => ({
+    messageID: props.message.id,
+    partID: props.partID,
+    text: props.part.text.trim(),
+  }))
   return (
     <Show when={props.part.text.trim()}>
       <box paddingLeft={TRANSCRIPT_GUTTER} flexShrink={0}>
         {/* Apply content before streaming so completion does not freeze the previous Markdown tokens. */}
         <markdown
-          ref={useSessionLinks()}
+          ref={(renderable) => {
+            links(renderable)
+            find(renderable)
+          }}
           syntaxStyle={syntax()}
-          renderNode={plugins.markdown()}
+          renderBlock={plugins.markdown()}
           content={props.part.text.trim()}
           streaming={props.message.time.completed === undefined}
-          internalBlockMode="top-level"
-          tableOptions={{ style: "grid", cellPaddingX: 1 }}
+          tableOptions={{ style: "grid", cellPaddingX: 1, borderColor: theme.border.base }}
           conceal={ctx.markdownMode() === "rendered"}
           fg={theme.markdown.text}
           bg={bg()}
@@ -256,6 +267,7 @@ export function Disclosure(props: {
   onToggle: () => void
   italic?: boolean
   color?: string | RGBA | undefined
+  findPart?: FindPart
 }) {
   const ctx = use()
   const theme = useTheme()
@@ -294,9 +306,16 @@ export function Disclosure(props: {
       </Show>
       <Show when={props.open && props.content}>
         <box paddingLeft={2}>
-          <text fg={color()} attributes={attributes()}>
-            {props.content}
-          </text>
+          <Show
+            when={props.findPart}
+            fallback={
+              <text fg={color()} attributes={attributes()}>
+                {props.content}
+              </text>
+            }
+          >
+            {(part) => <FindText part={part()} fg={color()} />}
+          </Show>
         </box>
       </Show>
     </box>

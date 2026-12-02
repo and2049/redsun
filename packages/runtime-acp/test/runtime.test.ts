@@ -1436,6 +1436,29 @@ describe("ACP runtime against a scripted agent", () => {
         expect(textOf(parts)).toBe("TOOLS=todowrite")
       })
     })
+
+    test("tells a resumed agent that Code Mode became direct tool calls", async () => {
+      const plain = binding(["todowrite", "execute"])
+      const catalog: DelegatedToolBinding = {
+        ...plain.tools,
+        codeMode: { summary: { tools: ["a"] }, render: () => "CODE MODE CATALOG", update: () => "CODE MODE UPDATE" },
+      }
+      let current = catalog
+      await withRuntime({ host: { context, tools: () => current } }, async (runtime) => {
+        const first = promptOf(await collect((await runtime.turn(HOSTED, call([user("echo one")]))).stream))
+        expect(first).toContain("CODE MODE CATALOG")
+        current = plain.tools
+        const second = promptOf(
+          await collect(
+            (await runtime.turn(HOSTED, call([user("echo one"), assistant("ok"), user("echo two")]))).stream,
+          ),
+        )
+        expect(second).toContain(
+          "The `execute` tool is no longer available. Permitted Code Mode tools are now available as direct tool calls.",
+        )
+        expect(second).not.toContain("CODE MODE CATALOG")
+      })
+    })
   })
 
   test("reports an agent that dies mid-turn as its own error, and starts fresh next turn", () =>

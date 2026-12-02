@@ -29,7 +29,6 @@ async function selectedCells(theme: { name: string; terminal_background?: boolea
         content="Plain paragraph here."
         syntaxStyle={themes.currentSyntax()}
         streaming={false}
-        internalBlockMode="top-level"
         conceal
         fg={theme.markdown.text}
         bg={theme.background.base}
@@ -105,5 +104,31 @@ test("a selection stays readable under the system theme", async () => {
     expect(cells.selected.bg).toEqual(cells.unselected.fg)
   } finally {
     removeTheme("system")
+  }
+})
+
+// WCAG relative luminance contrast of two opaque colours.
+function contrast(a: readonly number[], b: readonly number[]) {
+  const luminance = (rgb: readonly number[]) => {
+    const [r, g, b] = rgb.map((channel) => {
+      const value = channel / 255
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  }
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (high! + 0.05) / (low! + 0.05)
+}
+
+// Selected text must read as well as the text around it. The theme's `selection` tokens do not
+// promise that (they fall back to the focused primary action), so selections keep the colour swap.
+test("selected text keeps the contrast of unselected text in every built-in theme", async () => {
+  const { allThemes } = await import("../src/theme")
+  for (const name of Object.keys(allThemes())) {
+    const cells = await selectedCells({ name })
+    expect(
+      contrast(cells.selected.fg.rgb, cells.selected.bg.rgb),
+      `${name}: ${JSON.stringify(cells.selected)}`,
+    ).toBeCloseTo(contrast(cells.unselected.fg.rgb, cells.unselected.bg.rgb), 5)
   }
 })

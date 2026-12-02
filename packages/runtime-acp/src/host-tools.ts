@@ -3,9 +3,6 @@ export * as AcpHostTools from "./host-tools.js"
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http"
 import type { SessionUpdate } from "@agentclientprotocol/sdk"
-import { Server } from "@modelcontextprotocol/sdk/server/index.js"
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js"
 import type { DelegatedToolBinding, DelegatedToolResult } from "@opencode/plugin/effect/delegate"
 import { DelegateTools } from "@opencode/plugin/effect/delegate-tools"
 
@@ -300,6 +297,12 @@ export class Endpoint {
       response.writeHead(401).end()
       return
     }
+    const [{ Server }, { StreamableHTTPServerTransport }, { CallToolRequestSchema, ListToolsRequestSchema }] =
+      await Promise.all([
+        import("@modelcontextprotocol/sdk/server/index.js"),
+        import("@modelcontextprotocol/sdk/server/streamableHttp.js"),
+        import("@modelcontextprotocol/sdk/types.js"),
+      ])
     const server = new Server({ name: SERVER_NAME, version: "1.0.0" }, { capabilities: { tools: {} } })
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: slot.definitions.map((item) => ({

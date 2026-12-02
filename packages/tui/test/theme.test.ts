@@ -7,6 +7,7 @@ import {
   allThemes,
   hasTheme,
   parseTheme,
+  removeTheme,
   resolveTheme,
   setCustomThemes,
   upsertTheme,
@@ -50,6 +51,8 @@ test("addTheme defers validation of V2 sources", () => {
   const name = `plugin-theme-v2-deferred-${Date.now()}`
   expect(addTheme(name, { base: {} })).toBe(true)
   expect(() => parseTheme(allThemes()[name]!, name)).toThrow(`Invalid theme: ${name}`)
+  // Leaves the store clean for suites that resolve every registered theme.
+  removeTheme(name)
 })
 
 test("parseTheme rejects sources that are neither V1 palettes nor V2 documents", () => {
@@ -92,6 +95,8 @@ test("defers invalid V2 errors until parsing", () => {
   const name = `plugin-theme-invalid-v2-${Date.now()}`
   expect(addTheme(name, { base: {}, light: {} })).toBe(true)
   expect(() => parseTheme(allThemes()[name]!, name)).toThrow(`Invalid theme: ${name}`)
+  // Leaves the store clean for suites that resolve every registered theme.
+  removeTheme(name)
 })
 
 test("defers invalid V1 errors until parsing", () => {
@@ -102,6 +107,8 @@ test("defers invalid V1 errors until parsing", () => {
 
   expect(addTheme(name, source)).toBe(true)
   expect(() => parseTheme(allThemes()[name]!, name)).toThrow("Circular color reference")
+  // Leaves the store clean for suites that resolve every registered theme.
+  removeTheme(name)
 })
 
 test("replacement sources receive independent parse caches", () => {

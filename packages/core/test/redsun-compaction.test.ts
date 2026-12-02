@@ -285,7 +285,7 @@ test("extractor caps every category", () => {
 })
 
 test("buildPrompt folds the inventory in ahead of the template rules", () => {
-  const prompt = SessionCompaction.buildPrompt(false, false, "## Task\n\nShip it")
+  const prompt = SessionCompaction.buildPrompt(false, false, false, "## Task\n\nShip it")
   expect(prompt).toContain("## Structured Inventory")
   expect(prompt).toContain("Ship it")
   expect(prompt.indexOf("## Objective")).toBeLessThan(prompt.indexOf("## Structured Inventory"))

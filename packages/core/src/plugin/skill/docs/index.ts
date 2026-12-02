@@ -43,7 +43,7 @@ import p39 from "./troubleshooting.md" with { type: "text" }
 import p40 from "./warming.md" with { type: "text" }
 import p41 from "./websearch.md" with { type: "text" }
 
-export const source = "73abe63ac23224d88e739e7028882e547ef65a79"
+export const source = "45b0c952cf3b8baf857b250f5a620f247b5ac05c"
 
 export const pages: ReadonlyArray<{ readonly path: string; readonly content: string }> = [
   { path: "agents.md", content: p0 },

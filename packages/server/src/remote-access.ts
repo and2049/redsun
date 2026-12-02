@@ -70,7 +70,7 @@ export const check = Effect.fnUntraced(function* (request: HttpServerRequest.Htt
   if (!route(request.method, url.pathname)) return false
   const query =
     url.pathname === "/api/session" && request.method === "GET"
-      ? ["workspace", "limit", "order", "search", "parentID", "directory", "project", "subpath", "cursor"]
+      ? ["workspace", "limit", "order", "search", "parentID", "archived", "directory", "project", "subpath", "cursor"]
       : url.pathname === "/api/location" || /^\/api\/remote\/(agent|model)$/.test(url.pathname)
         ? ["location[directory]", "location[workspace]"]
         : new RegExp(`^/api/session/${id}/message$`).test(url.pathname)
@@ -126,6 +126,8 @@ export const events = new Set([
   "form.replied",
   "form.cancelled",
   "catalog.updated",
+  "provider.updated",
+  "model.updated",
   "agent.updated",
 ])
 

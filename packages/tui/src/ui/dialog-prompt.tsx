@@ -1,7 +1,7 @@
 import { TextareaRenderable } from "@opentui/core"
 import { Keymap } from "../context/keymap"
 import { useTheme } from "../context/theme"
-import { DialogFooter, DialogHeader, DialogLayout, useDialog, type DialogSize } from "./dialog"
+import { DialogButtons, DialogFooter, DialogHeader, DialogLayout, useDialog, type DialogSize } from "./dialog"
 import { Show, createEffect, createSignal, onMount, type JSX } from "solid-js"
 import { Spinner } from "../component/spinner"
 import { useCursorStyle, useNewDesigns } from "../config"
@@ -132,7 +132,6 @@ export function DialogPrompt(props: DialogPromptProps) {
 
   return (
     <DialogLayout
-      footerGap={2}
       header={
         <DialogHeader
           title={props.title}
@@ -142,19 +141,19 @@ export function DialogPrompt(props: DialogPromptProps) {
           }}
         />
       }
-      footer={{
-        actions: {
-          primary: [
-            ...extraActions(),
-            { title: t("session.submit"), command: "dialog.prompt.submit", disabled: props.busy, onTrigger: confirm },
-          ],
-        },
-      }}
+      buttons={
+        newDesigns() ? (
+          <DialogButtons buttons={[{ label: t("session.submit"), run: confirm }]} active={0} hints={extraActions()} />
+        ) : undefined
+      }
       legacyFooter={
         <Show when={!props.busy} fallback={<text fg={theme.text.muted}>{t("ui.processing")}</text>}>
           <DialogFooter
             actions={{
-              secondary: [{ title: t("session.submit"), command: "dialog.prompt.submit", onTrigger: confirm }, ...extraActions()],
+              secondary: [
+                { title: t("session.submit"), command: "dialog.prompt.submit", onTrigger: confirm },
+                ...extraActions(),
+              ],
             }}
           />
         </Show>

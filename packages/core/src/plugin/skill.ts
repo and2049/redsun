@@ -12,8 +12,11 @@ import path from "path"
 import { AbsolutePath } from "../schema.js"
 import { Skill } from "../skill.js"
 import { Config } from "../config.js"
+import { Flag } from "../flag.js"
 import opencodeContent from "./skill/opencode.md" with { type: "text" }
 import reportContent from "./skill/report.md" with { type: "text" }
+import apiContent from "./skill/opencode-api.md" with { type: "text" }
+import { files } from "./skill/opencode/api.js"
 import { pages as docPages, source as docSource } from "./skill/docs/index.js"
 
 export const OpencodeContent = opencodeContent
@@ -36,15 +39,22 @@ export const Plugin = define({
     yield* materializeDocs(ctx.app, directory).pipe(
       Effect.catchCause((cause) => Effect.logWarning("failed to write redsun docs", { directory, cause })),
     )
-    yield* ctx.skill.transform((editor) => {
+    const api = yield* Flag.enabled("opencode_api")
+    const skills = yield* Skill.Service
+    // Skill.Service rather than ctx.skill, whose editor can't add a skill's files.
+    yield* skills.transform((editor) => {
       editor.add(
         Skill.Info.make({
           id: Skill.ID.make("redsun"),
           name: Skill.Name.make("redsun"),
           description: OpencodeDescription,
           path: AbsolutePath.make(path.join(directory, "SKILL.md")),
-          content: skillContent(directory),
+          // With opencode:// fetch, its API section points there instead of the `redsun api` command.
+          content: api
+            ? skillContent(directory).replace(/## \[API\][^]*?(?=## \[Client\])/, `${apiContent}\n`)
+            : skillContent(directory),
         }),
+        api ? files : undefined,
       )
       editor.add(
         Skill.Info.make({
@@ -95,6 +105,7 @@ const reportContentWithDiagnostics = Effect.fn("SkillPlugin.reportContentWithDia
     `- Terminal: ${terminal()}`,
     `- Shell: ${shell()}`,
     `- Active plugins: ${plugins.length === 0 ? "None found in config" : plugins.join(", ")}`,
+    `- Log directory: ${Global.Path.log}`,
   ].join("\n")
 })
 

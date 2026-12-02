@@ -22,10 +22,7 @@ const backgrounds = new WeakMap<object, ReturnType<typeof createTerminalBackgrou
 
 // Keep OSC writes separate from the cell background: transparent/default-color
 // themes must continue to inherit the terminal's own background.
-export function createTerminalBackground(
-  renderer: Pick<CliRenderer, "getPalette">,
-  write: (sequence: string) => void,
-) {
+export function createTerminalBackground(renderer: Pick<CliRenderer, "getPalette">, write: (sequence: string) => void) {
   let original: string | undefined
   let desired: string | undefined
   let applied = false

@@ -81,6 +81,7 @@ Add `compaction` to any [redsun configuration file](config.md):
 | Field         |               Default | Behavior                                                                                                                                          |
 | ------------- | --------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `auto`        |                `true` | Compact automatically near the context limit, and recover once when a provider rejects a request as too long. Manual compaction always works.     |
+| `background`  |                `true` | Write the summary ahead of time so automatic compaction doesn't wait for it. See [Background compaction](#background-compaction).                 |
 | `keep.tokens` |               `15000` | Approximate recent conversation kept beside the summary. Larger values preserve more detail but leave less room for new work.                     |
 | `buffer`      | `"15%"`, at least 16k | Share of the model's context window kept free. Automatic compaction starts once the conversation reaches the rest. Larger values compact earlier. |
 
@@ -100,6 +101,29 @@ Add `compaction` to any [redsun configuration file](config.md):
 - A token count such as `20000` also works. The same count is a large share of a small window and a small share of a large one.
 - A token count at least as large as the model's window is ignored and the default applies.
 
+### Window
+
+The window is the model's input limit (`limit.input`), capped at its context limit (`limit.context`). A model with
+only one of the two uses that one. A model with neither has no automatic compaction; redsun compacts once when the
+provider rejects a request as too long.
+
+Limit overrides in config replace one field at a time. When the catalog sets both limits, raising only
+`limit.context` leaves the window at the catalog's input limit, so set `limit.input` as well:
+
+```jsonc title="redsun.jsonc"
+{
+  "providers": {
+    "openai": {
+      "models": {
+        "gpt-6.1-sol": {
+          "limit": { "context": 1050000, "input": 1000000 },
+        },
+      },
+    },
+  },
+}
+```
+
 ## Model
 
 By default redsun writes the summary itself, using the session's model. Set
@@ -118,19 +142,8 @@ If that model cannot be resolved, redsun falls back to the session's model.
 
 ## Background compaction
 
-> **Warning:** Experimental. This may change, break, or be removed in any release without notice.
-
-Automatic compaction normally pauses the session while the summary is written. With background compaction, redsun
-writes the summary ahead of time and swaps it in when compaction is due:
-
-```jsonc title="redsun.jsonc"
-{
-  "$schema": "https://opencode.ai/config.json",
-  "experimental": {
-    "background_compaction": true,
-  },
-}
-```
+redsun writes the summary ahead of time, while the session keeps going, and swaps it in when compaction is due.
+Automatic compaction then doesn't pause the session to write one:
 
 ```text
 60k tokens before the threshold   summary of the conversation so far starts in the background
@@ -141,13 +154,24 @@ threshold                         the held summary is swapped in; everything sin
 On small context windows, the summary starts at most halfway between the first response after the last compaction
 and the threshold.
 
-| Rule       | Behavior                                                                                                                                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Cost       | The summary request reuses the prompt cache. A summary that is never used, for example because the session ends before the threshold, still costs tokens.                                                    |
-| Waits      | If the summary is still being written when compaction is due, the session waits for it to finish.                                                                                                            |
-| Falls back | Compaction summarizes as usual if the conversation since the held summary grew past about 40% of the threshold, or if the model, instructions, or start of the conversation changed.                         |
-| Skipped    | Not used for native compaction, right after a model switch, or when a provider rejects a request as too long. After a break longer than the prompt cache lifetime, it starts from the next response instead. |
-| Storage    | Held summaries live in memory and are lost on restart.                                                                                                                                                       |
+| Rule       | Behavior                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cost       | The summary request reuses the prompt cache. A summary that is never used, for example because the session ends before the threshold, still costs tokens.     |
+| Waits      | If the summary is still being written when compaction is due, the session waits for it to finish.                                                             |
+| Falls back | Compaction summarizes as usual if the conversation since the held summary grew past about 40% of the threshold, or if the start of the conversation changed.  |
+| Skipped    | Not used for native compaction. Right after a model switch, or after a break longer than the prompt cache lifetime, it starts from the next response instead. |
+| Storage    | Held summaries live in memory and are lost on restart.                                                                                                        |
+
+Turn it off to write the summary only when compaction is due:
+
+```jsonc title="redsun.jsonc"
+{
+  "$schema": "https://opencode.ai/config.json",
+  "compaction": {
+    "background": false,
+  },
+}
+```
 
 ## Providers
 

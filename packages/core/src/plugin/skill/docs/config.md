@@ -625,7 +625,6 @@ All experimental settings live under the `experimental` key:
   "experimental": {
     "todo": true,
     "subagent_depth": 2,
-    "background_compaction": true,
     "image_generate": { "model": "openai/gpt-image-2" },
     "location_idle_timeout": "4 hours",
   },
@@ -641,23 +640,9 @@ Set `todo` to `true` to give agents a `todowrite` tool for tracking multi-step w
 `subagent_depth` sets how deeply subagents can start their own subagents. Defaults to `1`, so a subagent cannot
 start another subagent.
 
-### Background compaction
-
-Set `background_compaction` to `true` to write the compaction summary in the background before it is needed, so
-automatic compaction doesn't pause the session. Defaults to `false`. See
-[Compaction](compaction.md#background-compaction) for how it works.
-
-```jsonc
-{
-  "experimental": {
-    "background_compaction": true,
-  },
-}
-```
-
 ### Image generation
 
-`image_generate` sets the default model for the [`experimental_image_generate`](tools.md#image-generate) tool, as
+`image_generate` sets the default model for the [`generate_image`](tools.md#image-generate) tool, as
 `providerID/modelID`, optionally with `#variant`. When that model isn't available or can't handle a request, redsun
 picks another image model automatically.
 

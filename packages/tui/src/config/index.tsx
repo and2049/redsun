@@ -6,6 +6,7 @@ import { Schema } from "effect"
 import { createContext, createMemo, onCleanup, type JSX, useContext } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { safeWatch } from "../util/watch"
+import { existsSync, lstatSync, realpathSync } from "node:fs"
 import path from "path"
 import { TuiKeybind } from "./keybind"
 import { canonicalLocale, isLocale } from "../i18n/locale"
@@ -290,22 +291,26 @@ export function ConfigProvider(props: {
   const languages = createLanguageRegistry()
   const host = props.service
   const apply = (info: Info) => setConfig(reconcile(resolve(info, props.options ?? { terminalSuspend: true })))
-  const update = async (update: (draft: any) => void) => {
+  let pending: Promise<unknown> = Promise.resolve()
+  const update: Interface["update"] = async (update) => {
     if (!host) throw new Error("Config updates are not available")
-    const info = await host.update(update)
-    apply(info)
-    return info
+    const save = pending.then(async () => {
+      const info = await host.update(update)
+      apply(info)
+      return info
+    })
+    pending = save.catch(() => {})
+    return save
   }
-  let reload = Promise.resolve()
-  const watcher = host?.path
-    ? safeWatch(path.dirname(host.path), () => {
-        reload = reload
+  const watchers = host?.path
+    ? watchFile(host.path, () => {
+        pending = pending
           .then(() => host.get())
           .then(apply)
           .catch(() => {})
       })
-    : undefined
-  onCleanup(() => watcher?.close())
+    : []
+  onCleanup(() => watchers.forEach((watcher) => watcher?.close()))
   return (
     <ConfigContext.Provider value={{ data: config, path: host?.path, update }}>
       <LanguageRegistryContext.Provider value={languages}>
@@ -315,6 +320,20 @@ export function ConfigProvider(props: {
       </LanguageRegistryContext.Provider>
     </ConfigContext.Provider>
   )
+}
+
+// Editing a symlinked file's target changes nothing in the link's directory, so also watch the target's directory.
+function watchFile(file: string, reload: () => void) {
+  const watcher = safeWatch(path.dirname(file), reload)
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() || !existsSync(file)) return [watcher]
+  const target = realpathSync(file)
+  if (path.dirname(target) === realpathSync(path.dirname(file))) return [watcher]
+  return [
+    watcher,
+    safeWatch(path.dirname(target), (_event, filename) => {
+      if (filename === null || filename === path.basename(target)) reload()
+    }),
+  ]
 }
 
 export function useConfig() {
@@ -336,6 +355,12 @@ export function useCursorStyle() {
 export function useNewDesigns() {
   const config = useConfig()
   return () => config.data.experimental?.["new-designs"] === true
+}
+
+/** Reactive accessor for the temporary "session-find" experiment. */
+export function useSessionFindExperiment() {
+  const config = useConfig()
+  return () => config.data.experimental?.["session-find"] === true
 }
 
 /** Reactive accessor for the temporary "client-mcp" experiment. */

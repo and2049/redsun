@@ -286,23 +286,23 @@ ID sent to the provider.
 }
 ```
 
-| Field           | Purpose                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `modelID`       | Model or deployment ID sent to the provider.                                                                                   |
-| `name`          | Display name.                                                                                                                  |
-| `family`        | Model family used for grouping related models.                                                                                 |
-| `type`          | What the model produces, such as `chat`, `image` or `decision`. Defaults to `chat`; only chat models are offered for sessions. |
-| `releaseDate`   | Release date as `YYYY-MM-DD` or `YYYY-MM`.                                                                                     |
-| `package`       | Runtime override for this model.                                                                                               |
-| `settings`      | Model-level redsun controls and package-specific JSON settings.                                                                |
-| `headers`       | Additional string-valued request headers.                                                                                      |
-| `body`          | Additional JSON request body fields.                                                                                           |
-| `capabilities`  | Tool support, accepted input and output media types, temperature support, and reasoning controls.                              |
-| `compatibility` | API quirks for this model, overriding the provider's. See [Compatibility](models.md#compatibility).                            |
-| `variants`      | Named variants with their own `settings`, `headers`, and `body`.                                                               |
-| `cost`          | Input, output, and optional cache pricing per million tokens.                                                                  |
-| `limit`         | Context, input, and output token limits.                                                                                       |
-| `disabled`      | Removes the model from selection when `true`.                                                                                  |
+| Field           | Purpose                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modelID`       | Model or deployment ID sent to the provider.                                                                                                                                                                                                                                    |
+| `name`          | Display name.                                                                                                                                                                                                                                                                   |
+| `family`        | Model family used for grouping related models.                                                                                                                                                                                                                                  |
+| `type`          | What the model produces: `chat`, `decision`, `image`, `video`, `realtime`, `embedding` or `transcription`. Defaults to `chat`; only chat models are offered for sessions. Realtime models that answer in speech are offered for voice, and set to `disabled: true` they aren't. |
+| `releaseDate`   | Release date as `YYYY-MM-DD` or `YYYY-MM`.                                                                                                                                                                                                                                      |
+| `package`       | Runtime override for this model. A transcription model names its transcription protocol, such as `@opencode/ai/protocols/openai-transcription`; a realtime model takes none, since voice sessions start through its API.                                                        |
+| `settings`      | Model-level redsun controls and package-specific JSON settings.                                                                                                                                                                                                                 |
+| `headers`       | Additional string-valued request headers.                                                                                                                                                                                                                                       |
+| `body`          | Additional JSON request body fields.                                                                                                                                                                                                                                            |
+| `capabilities`  | Tool support, accepted input and output media types, temperature support, and reasoning controls.                                                                                                                                                                               |
+| `compatibility` | API quirks for this model, overriding the provider's. See [Compatibility](models.md#compatibility).                                                                                                                                                                             |
+| `variants`      | Named variants with their own `settings`, `headers`, and `body`.                                                                                                                                                                                                                |
+| `cost`          | Input, output, and optional cache pricing per million tokens.                                                                                                                                                                                                                   |
+| `limit`         | Context, input, and output token limits.                                                                                                                                                                                                                                        |
+| `disabled`      | Removes the model from selection when `true`.                                                                                                                                                                                                                                   |
 
 See [Models](models.md) for selection, defaults, capabilities, limits, costs, and variants.
 
