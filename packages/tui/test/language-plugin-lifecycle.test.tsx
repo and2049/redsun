@@ -73,6 +73,12 @@ export default {
   // Every step here waits on a plugin reload or a config write reaching the screen, which a slow runner spreads over
   // far more frames than the default wait allows. A wait still returns on the first matching frame.
   const slow = { maxPasses: 200 }
+  // Escape and a function key written back to back can reach the parser as one sequence, so the dialog must be seen
+  // closed before the next key is sent.
+  const close = async () => {
+    app.mockInput.pressEscape()
+    await app.waitForFrame((frame) => !/\sesc\s/.test(frame), slow)
+  }
   async function search(value: string) {
     await app.waitFor(() => app.renderer.currentFocusedEditor instanceof InputRenderable)
     const input = app.renderer.currentFocusedEditor
@@ -117,26 +123,25 @@ export default {
     slow,
   )
   expect(config.language).toBe("de")
-  app.mockInput.pressEscape()
-  await app.waitForFrame((frame) => !frame.includes("/ Language"), slow)
+  await close()
   app.mockInput.pressKey("F7")
   await app.waitForFrame((frame) => frame.includes("Plugins") && frame.includes("test.language.de"), slow)
   await search("test.language.de")
   app.mockInput.pressEnter()
   await app.waitForFrame((frame) => frame.includes("inactive"), slow)
-  app.mockInput.pressEscape()
+  await close()
   app.mockInput.pressKey("F6")
   await app.waitForFrame((frame) => frame.includes("Language plugin unavailable"), slow)
   await search("de")
   app.mockInput.pressEnter()
   expect(config.language).toBe("de")
-  app.mockInput.pressEscape()
+  await close()
   app.mockInput.pressKey("F7")
   await app.waitForFrame((frame) => frame.includes("Plugins"), slow)
   await search("test.language.de")
   app.mockInput.pressEnter()
   await app.waitForFrame((frame) => frame.includes("Anzeige Settings"), slow)
-  app.mockInput.pressEscape()
+  await close()
   app.mockInput.pressKey("F6")
   await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"), slow)
   await search("English")
@@ -168,7 +173,7 @@ export default {
   await Bun.write(entry, code("structure"))
   await app.waitForFrame((frame) => frame.includes("Plugin failed"), slow)
   expect(app.captureCharFrame()).toContain("Neue Basissprache / Language")
-  app.mockInput.pressEscape()
+  await close()
   app.mockInput.pressKey("F7")
   await app.waitForFrame((frame) => frame.includes("Plugins"), slow)
   await search("test.language.de")
