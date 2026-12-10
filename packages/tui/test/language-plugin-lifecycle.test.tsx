@@ -70,15 +70,6 @@ export default {
     },
   })
   await app.ready
-  // Every step here waits on a plugin reload or a config write reaching the screen, which a slow runner spreads over
-  // far more frames than the default wait allows. A wait still returns on the first matching frame.
-  const slow = { maxPasses: 200 }
-  // Escape and a function key written back to back can reach the parser as one sequence, so the dialog must be seen
-  // closed before the next key is sent.
-  const close = async () => {
-    app.mockInput.pressEscape()
-    await app.waitForFrame((frame) => !/\sesc\s/.test(frame), slow)
-  }
   async function search(value: string) {
     await app.waitFor(() => app.renderer.currentFocusedEditor instanceof InputRenderable)
     const input = app.renderer.currentFocusedEditor
@@ -86,20 +77,20 @@ export default {
     input.value = value
     await app.renderOnce()
   }
-  await app.waitForFrame((frame) => frame.includes("Anzeige Settings"), slow)
+  await app.waitForFrame((frame) => frame.includes("Anzeige Settings"), { maxPasses: 200 })
   app.mockInput.pressKey("F6")
-  await app.waitForFrame((frame) => frame.includes("Sprachauswahl / Language") && frame.includes("Deutsch"), slow)
+  await app.waitForFrame((frame) => frame.includes("Sprachauswahl / Language") && frame.includes("Deutsch"))
   const frames: string[] = []
   const capture = () => {
     frames.push(app.captureCharFrame())
   }
   app.renderer.on(CliRenderEvents.FRAME, capture)
   await Bun.write(helper, messages("Sprache aktualisiert"))
-  await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"), { maxPasses: 200 })
   await app.waitFor(() => existsSync(stale))
   expect(app.captureCharFrame()).toContain("Sprache aktualisiert / Language")
   await Bun.write(entry, code("setup"))
-  await app.waitForFrame((frame) => frame.includes("Plugin failed"), slow)
+  await app.waitForFrame((frame) => frame.includes("Plugin failed"), { maxPasses: 200 })
   expect(app.captureCharFrame()).toContain("Sprache aktualisiert / Language")
   app.renderer.off(CliRenderEvents.FRAME, capture)
   expect(
@@ -114,47 +105,51 @@ export default {
   await save(["-test.language.de"])
   await app.waitForFrame(
     (frame) => frame.includes("Language plugin unavailable") && frame.includes("Interface language / Language"),
-    slow,
+    { maxPasses: 200 },
   )
   expect(config.language).toBe("de")
   await save([])
   await app.waitForFrame(
     (frame) => frame.includes("Sprache aktualisiert / Language") && !frame.includes("Language plugin unavailable"),
-    slow,
+    { maxPasses: 200 },
   )
   expect(config.language).toBe("de")
-  await close()
+  app.mockInput.pressEscape()
+  await app.waitForFrame((frame) => !frame.includes("/ Language"))
+  // The config write above also reaches the plugin source watcher, whose reconcile runs 100ms after the last event and
+  // lets config win over a manual toggle. Toggling before it has run would have the plugin enabled again.
+  await Bun.sleep(400)
   app.mockInput.pressKey("F7")
-  await app.waitForFrame((frame) => frame.includes("Plugins") && frame.includes("test.language.de"), slow)
+  await app.waitForFrame((frame) => frame.includes("Plugins") && frame.includes("test.language.de"))
   await search("test.language.de")
   app.mockInput.pressEnter()
-  await app.waitForFrame((frame) => frame.includes("inactive"), slow)
-  await close()
+  await app.waitForFrame((frame) => frame.includes("inactive"))
+  app.mockInput.pressEscape()
   app.mockInput.pressKey("F6")
-  await app.waitForFrame((frame) => frame.includes("Language plugin unavailable"), slow)
+  await app.waitForFrame((frame) => frame.includes("Language plugin unavailable"))
   await search("de")
   app.mockInput.pressEnter()
   expect(config.language).toBe("de")
-  await close()
+  app.mockInput.pressEscape()
   app.mockInput.pressKey("F7")
-  await app.waitForFrame((frame) => frame.includes("Plugins"), slow)
+  await app.waitForFrame((frame) => frame.includes("Plugins"))
   await search("test.language.de")
   app.mockInput.pressEnter()
-  await app.waitForFrame((frame) => frame.includes("Anzeige Settings"), slow)
-  await close()
+  await app.waitForFrame((frame) => frame.includes("Anzeige Settings"))
+  app.mockInput.pressEscape()
   app.mockInput.pressKey("F6")
-  await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"))
   await search("English")
   app.mockInput.pressEnter()
-  await app.waitForFrame((frame) => frame.includes("Widget Settings") && !frame.includes("/ Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Widget Settings") && !frame.includes("/ Language"))
   expect(config.language).toBe("en")
   app.mockInput.pressKey("F6")
-  await app.waitForFrame((frame) => frame.includes("Interface language / Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Interface language / Language"))
   await search("Deutsch")
   app.mockInput.pressEnter()
-  await app.waitForFrame((frame) => frame.includes("Anzeige Settings") && !frame.includes("/ Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Anzeige Settings") && !frame.includes("/ Language"))
   app.mockInput.pressKey("F6")
-  await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"))
 
   const overlay = path.join(configDirectory, "plugins", "z-language-overlay")
   await mkdir(overlay, { recursive: true })
@@ -164,18 +159,18 @@ export default {
     context.i18n.register({ locale: "de", catalogs: { tui: { "settings.language.title": "Overlay Sprache" } } })
   } }`,
   )
-  await app.waitForFrame((frame) => frame.includes("Overlay Sprache / Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Overlay Sprache / Language"), { maxPasses: 200 })
   await Bun.write(helper, messages("Neue Basissprache"))
-  await app.waitForFrame((frame) => frame.includes("base: Neue Basissprache"), slow)
+  await app.waitForFrame((frame) => frame.includes("base: Neue Basissprache"), { maxPasses: 200 })
   expect(app.captureCharFrame()).toContain("Overlay Sprache / Language")
   await save(["-test.language.overlay"])
-  await app.waitForFrame((frame) => frame.includes("Neue Basissprache / Language"), slow)
+  await app.waitForFrame((frame) => frame.includes("Neue Basissprache / Language"), { maxPasses: 200 })
   await Bun.write(entry, code("structure"))
-  await app.waitForFrame((frame) => frame.includes("Plugin failed"), slow)
+  await app.waitForFrame((frame) => frame.includes("Plugin failed"), { maxPasses: 200 })
   expect(app.captureCharFrame()).toContain("Neue Basissprache / Language")
-  await close()
+  app.mockInput.pressEscape()
   app.mockInput.pressKey("F7")
-  await app.waitForFrame((frame) => frame.includes("Plugins"), slow)
+  await app.waitForFrame((frame) => frame.includes("Plugins"))
   await search("test.language.de")
-  await app.waitForFrame((frame) => frame.includes("test.language.de") && frame.includes("failed, local"), slow)
+  await app.waitForFrame((frame) => frame.includes("test.language.de") && frame.includes("failed, local"))
 }, 30_000)
