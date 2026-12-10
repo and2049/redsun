@@ -35,6 +35,7 @@ import {
   onCleanup,
   batch,
   Show,
+  on,
 } from "solid-js"
 import {
   TuiLifecycleProvider,
@@ -67,7 +68,7 @@ import { LocalProvider, useLocal } from "./context/local"
 import { PermissionProvider } from "./context/permission"
 import { RemoteControlProvider } from "./context/remote-control"
 import { DialogRemote } from "./component/dialog-remote"
-import { DialogModel } from "./component/dialog-model"
+import { DialogModel, openAfterSignIn } from "./component/dialog-model"
 import { DialogUsage } from "./component/dialog-usage"
 import { useWorkerModelDialog, useWorkerVariantDialog } from "./component/dialog-worker-model"
 import { useConnected } from "./component/use-connected"
@@ -106,17 +107,25 @@ import { CommandPaletteDialog } from "./component/command-palette"
 import { COMMAND_PALETTE_COMMAND, Keymap, type KeymapCommand } from "./context/keymap"
 
 import { DialogVariant } from "./component/dialog-variant"
-import { DialogSpeed } from "./component/dialog-speed"
 import { destroyRenderer, setTerminalTitle } from "./util/renderer"
+import {
+  clearProgramResume,
+  createProgramResume,
+  reportProgramResume,
+  type ProgramResumeInput,
+} from "./util/program-resume"
+import { useSessionProgramStatus } from "./context/program-status-session"
 import { cliErrorMessage, errorFormat } from "./util/error"
 import { AttentionProvider } from "./context/attention"
 import { StorageProvider, useStorage } from "./context/storage"
 import { Session } from "./routes/session"
+import { MediaHost, MediaProvider, useMedia } from "./context/media"
 import { createTuiClipboard } from "./clipboard"
 import { useLanguage } from "./i18n"
 import { DialogLanguage } from "./component/dialog-language"
 
-const appGlobalBindingCommands = ["session.list", "session.new", "open.menu", "terminal.suspend"] as const
+// Stopped while the media viewer is open: it shows one session's media, over that session.
+const appGlobalBindingCommands = ["session.list", "session.new", "open.menu"] as const
 
 const pinnedSessionBindingCommands = [
   "session.quick_switch.1",
@@ -147,8 +156,6 @@ const appBindingCommands = [
   "agent.cycle.reverse",
   "variant.cycle",
   "variant.list",
-  "speed.cycle",
-  "speed.list",
   "provider.connect",
   "opencode.settings",
   "language.switch",
@@ -197,6 +204,9 @@ export type TuiInput = {
       }
     | undefined
   >
+  reconnectDelay?: number
+  /** Set when the terminal can bring this TUI back after it restarts (OSC 7577). */
+  resume?: ProgramResumeInput
   log?: LogSink
 }
 
@@ -219,6 +229,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
   )
   const directory = location.directory
   const pluginDirectories = yield* Effect.promise(() => localPluginDirectories(process.cwd(), global.config))
+  const mediaDirectory = path.join(global.cache, "media")
   const handoff = input.terminalHandoff ? yield* Effect.promise(input.terminalHandoff) : undefined
   const managed = input.server.service
   const service = managed
@@ -248,6 +259,8 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
         autoFocus: false,
         openConsoleOnError: false,
         useMouse: config.mouse,
+        // Kitty frames pass through files in TMPDIR, which on a disk costs writes; the runtime directory is in memory.
+        environment: process.env.XDG_RUNTIME_DIR ? { TMPDIR: process.env.XDG_RUNTIME_DIR } : undefined,
         consoleOptions: {
           keyBindings: [{ name: "y", ctrl: true, action: "copy-selection" }],
         },
@@ -298,6 +311,8 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
             .forEach((result) => log("error", "Failed to dispose TUI resource", { error: result.reason }))
         }),
       )
+      if (input.resume && process.stdout.isTTY && !process.env.OPENCODE_DRIVE)
+        createProgramResume(renderer, input.resume, (sequence) => process.stdout.write(sequence))
       const shutdown = yield* Latch.make()
       const onSighup = () => destroyRenderer(renderer)
       yield* Effect.acquireRelease(
@@ -316,6 +331,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                 exit={(reason) => {
                   if (renderer.isDestroyed) return
                   exit.reason = reason
+                  clearProgramResume(renderer)
                   destroyRenderer(renderer)
                 }}
               >
@@ -400,6 +416,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                               url={input.server.endpoint.url}
                                               headers={headers}
                                               service={service}
+                                              reconnectDelay={input.reconnectDelay}
                                             >
                                               <PermissionProvider>
                                                 <RemoteControlProvider>
@@ -420,13 +437,15 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                                                             <UpdateNotificationProvider
                                                                               updater={input.updater}
                                                                             >
-                                                                              <PluginProvider
-                                                                                packages={input.packages}
-                                                                                directories={pluginDirectories}
-                                                                                plugins={input.plugins}
-                                                                              >
-                                                                                <App />
-                                                                              </PluginProvider>
+                                                                              <MediaProvider directory={mediaDirectory}>
+                                                                                <PluginProvider
+                                                                                  packages={input.packages}
+                                                                                  directories={pluginDirectories}
+                                                                                  plugins={input.plugins}
+                                                                                >
+                                                                                  <App />
+                                                                                </PluginProvider>
+                                                                              </MediaProvider>
                                                                             </UpdateNotificationProvider>
                                                                           </AttentionProvider>
                                                                         </EditorContextProvider>
@@ -489,6 +508,7 @@ function App() {
   const renderer = useRenderer()
   const dialog = useDialog()
   const local = useLocal()
+  const media = useMedia()
   const keymap = Keymap.use()
   const event = useEvent()
   const client = useClient()
@@ -639,6 +659,13 @@ function App() {
     if (route.data.type === "plugin") {
       setTerminalTitle(renderer, `${app.name} | ${route.data.name}`)
     }
+  })
+
+  useSessionProgramStatus()
+  createEffect(() => {
+    if (route.data.type === "home") return reportProgramResume(renderer, { type: "home" })
+    if (route.data.type === "session" && route.data.sessionID !== "dummy")
+      reportProgramResume(renderer, { type: "session", sessionID: route.data.sessionID })
   })
 
   const args = useArgs()
@@ -946,28 +973,6 @@ function App() {
           dialog.replace(() => <DialogVariant />)
         },
       },
-      // Only for a model that has other speeds, so nothing about speeds shows for the rest.
-      ...(local.model.speed.list().length > 0
-        ? [
-            {
-              name: "speed.cycle",
-              title: "Speed cycle",
-              category: "Agent",
-              run: () => {
-                local.model.speed.cycle()
-              },
-            },
-            {
-              name: "speed.list",
-              title: "Switch model speed",
-              category: "Agent",
-              slash: { name: "speed", aliases: ["fast"] },
-              run: () => {
-                dialog.replace(() => <DialogSpeed />)
-              },
-            },
-          ]
-        : []),
       {
         name: "agent.cycle.reverse",
         title: "Agent cycle reverse",
@@ -984,9 +989,7 @@ function App() {
         slash: { name: "connect", aliases: ["login", "auth"] },
         run: () => {
           dialog.replace(() => (
-            <DialogIntegration
-              onConnected={(integrationID) => dialog.replace(() => <DialogModel integrationID={integrationID} />)}
-            />
+            <DialogIntegration onConnected={(integrationID) => openAfterSignIn(local, dialog, integrationID)} />
           ))
         },
         category: "Integration",
@@ -1271,13 +1274,29 @@ function App() {
 
   Keymap.createLayer(() => ({
     mode: "global",
+    bindings: ["terminal.suspend"],
+  }))
+
+  Keymap.createLayer(() => ({
+    mode: "global",
+    enabled: () => !media.viewer(),
     bindings: appGlobalBindingCommands,
   }))
 
   Keymap.createLayer(() => ({
     mode: "global",
+    enabled: () => !media.viewer(),
     bindings: pinnedSessionBindingCommands,
   }))
+
+  // A route change, however it comes, closes the viewer over the session it left.
+  createEffect(
+    on(
+      () => (route.data.type === "session" ? route.data.sessionID : route.data.type),
+      () => media.closeViewer(),
+      { defer: true },
+    ),
+  )
 
   Keymap.createLayer(() => ({
     bindings: ["app.exit"],
@@ -1404,6 +1423,7 @@ function App() {
       <Show when={showReconnecting()}>
         <Reconnecting managed={client.restart !== undefined} />
       </Show>
+      <MediaHost />
       <MigrationOverlay />
       <Toast />
     </box>

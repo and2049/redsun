@@ -99,7 +99,6 @@ export function useWorkerModelDialog() {
           title={t("ui.selectWorkerModel")}
           current={current ? { providerID: current.providerID, modelID: current.modelID } : undefined}
           closeOnSelect={false}
-          includeSpeeds
           onSelect={(model) => {
             if (form) return answerForm(form, model)
             local.model.worker.set(model)

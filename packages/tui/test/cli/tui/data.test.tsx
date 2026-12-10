@@ -21,6 +21,7 @@ import { createApi, createEventStream, createFetch, directory, json, worktree } 
 import { emptyThemeSource, tmpdir } from "../../fixture/fixture"
 import { TestTuiContexts } from "../../fixture/tui-environment"
 import { createTuiResolvedConfig } from "../../fixture/tui-runtime"
+import { until } from "../../fixture/turn"
 
 const formFields = [{ key: "authorization", type: "external", url: "https://example.com" }] satisfies [
   {
@@ -30,13 +31,7 @@ const formFields = [{ key: "authorization", type: "external", url: "https://exam
   },
 ]
 
-async function wait(fn: () => boolean, timeout = 2000) {
-  const start = Date.now()
-  while (!fn()) {
-    if (Date.now() - start > timeout) throw new Error("timed out waiting for condition")
-    await Bun.sleep(10)
-  }
-}
+const wait = until
 
 function emitEvent(events: ReturnType<typeof createEventStream>, event: OpenCodeEvent) {
   events.emit({ ...event, location: { directory } })
@@ -895,7 +890,7 @@ test("reconnects the event stream and resyncs active data", async () => {
 
   const app = await testRender(() => (
     <TestTuiContexts>
-      <ClientProvider api={createApi(calls.fetch)}>
+      <ClientProvider api={createApi(calls.fetch)} reconnectDelay={10}>
         <ProjectProvider>
           <DataProvider>
             <Probe />
@@ -918,11 +913,11 @@ test("reconnects the event stream and resyncs active data", async () => {
     expect(client.connection.attempt()).toBe(1)
     expect(client.connection.error()).toBe("Event stream disconnected")
 
-    await wait(() => requests.active === 2 && client.connection.status() === "connected", 4000)
+    await wait(() => requests.active === 2 && client.connection.status() === "connected")
     resolveActive(json({ data: { "session-new": { type: "running" } } }))
     void data.session.message.sync("session-stale")
 
-    await wait(() => data.location.model.list()?.[0]?.id === "model-2", 4000)
+    await wait(() => data.location.model.list()?.[0]?.id === "model-2")
     await wait(() => data.session.status("session-stale") === "idle")
     await wait(() => requests.message === 2)
     expect(data.session.message.get("session-stale", "message-stale")?.id).toBe("message-stale")
@@ -2393,7 +2388,7 @@ test("reconciles active session permissions when the event stream reconnects", a
 
   const app = await testRender(() => (
     <TestTuiContexts>
-      <ClientProvider api={createApi(fetch.fetch)}>
+      <ClientProvider api={createApi(fetch.fetch)} reconnectDelay={10}>
         <ProjectProvider>
           <DataProvider>
             <Probe />
@@ -2799,7 +2794,7 @@ test("resyncs global forms only for the active location after reconnect", async 
 
     events.disconnect()
 
-    await wait(() => data.session.form.list("global", home)?.[0]?.id === "frm_default_2", 4000)
+    await wait(() => data.session.form.list("global", home)?.[0]?.id === "frm_default_2")
     expect(data.session.form.list("global", other)?.[0]?.id).toBe("frm_other_1")
     expect(requests).toHaveLength(1)
     expect(requests.map((url) => url.searchParams.get("location[directory]") ?? directory)).toEqual([home.directory])
@@ -2839,7 +2834,7 @@ test("reconciles active session forms when the event stream reconnects", async (
 
   const app = await testRender(() => (
     <TestTuiContexts>
-      <ClientProvider api={createApi(fetch.fetch)}>
+      <ClientProvider api={createApi(fetch.fetch)} reconnectDelay={10}>
         <ProjectProvider>
           <DataProvider>
             <Probe />

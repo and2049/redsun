@@ -166,7 +166,7 @@ export const renderBuiltins = (list: Instructions.List) =>
 /** A runtime's live usage, normalized as its stream's `finish` usage is so the two agree. */
 export const liveTokens = (usage: LanguageModelV3Usage) =>
   SessionUsage.tokens(
-    Usage.from({
+    Usage.make({
       nonCachedInputTokens: usage.inputTokens.noCache,
       cacheReadInputTokens: usage.inputTokens.cacheRead,
       cacheWriteInputTokens: usage.inputTokens.cacheWrite,

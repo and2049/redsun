@@ -3,6 +3,8 @@ import fs from "fs/promises"
 import path from "path"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Config } from "@opencode/core/config"
+import { Environment } from "@opencode/core/environment/index"
+import { Workspace } from "@opencode/core/workspace"
 import { Document, Info } from "@opencode/schema/config"
 import { Effect, Layer, Stream } from "effect"
 import { SkillPlugin } from "@opencode/core/plugin/skill"
@@ -17,6 +19,15 @@ const exists = (file: string) =>
     () => true,
     () => false,
   )
+/** The tool and skill plugins read the environment to decide what only the server's host may offer. */
+const localEnvironment = Layer.succeed(
+  Environment.Service,
+  Environment.make(Environment.localID, Environment.makeMemoryDriver(), { local: true }),
+)
+const sandboxEnvironment = Layer.succeed(
+  Environment.Service,
+  Environment.workspace(Workspace.ID.make("wrk_skill"), Environment.makeMemoryDriver()),
+)
 const config = (plugins: Info["plugins"] = []) =>
   Layer.succeed(
     Config.Service,
@@ -40,7 +51,7 @@ describe("SkillPlugin.Plugin", () => {
             reload: skill.reload,
           },
         }),
-      ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()))
+      ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()), Effect.provide(localEnvironment))
       const skills = yield* skill.list()
       const report = skills.find((item) => item.id === "report")
 
@@ -75,7 +86,7 @@ describe("SkillPlugin.Plugin", () => {
             app: { name: "test", ...app },
             skill: { list: () => Effect.die("unused skill.list"), transform: skill.transform, reload: skill.reload },
           }),
-        ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()))
+        ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()), Effect.provide(localEnvironment))
 
       yield* setup({ version: "1.2.3", channel: "beta" })
       const redsun = (yield* skill.list()).find((item) => item.id === "redsun")!
@@ -117,6 +128,42 @@ describe("SkillPlugin.Plugin", () => {
         config(["package-plugin", "-disabled", "local.ts", { package: "package-plugin", options: { enabled: true } }]),
       ),
       Effect.provide(Flag.testLayer()),
+      Effect.provide(localEnvironment),
     ),
+  )
+
+  it.effect("leaves opencode:// fetch out of the redsun skill in a confined workspace environment", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      yield* SkillPlugin.Plugin.effect(
+        host({
+          skill: { list: () => Effect.die("unused skill.list"), transform: skill.transform, reload: skill.reload },
+        }),
+      ).pipe(
+        Effect.provide(config()),
+        Effect.provide(Flag.testLayer([], { app: { channel: "local" } })),
+        Effect.provide(sandboxEnvironment),
+      )
+      const redsun = (yield* skill.list()).find((item) => item.id === "redsun")
+      expect(redsun?.content).toBe(SkillPlugin.skillContent(SkillPlugin.docsDirectory()))
+      expect(redsun?.content).not.toContain("opencode://")
+    }),
+  )
+
+  it.effect("advertises opencode:// fetch in the redsun skill on the server's own environment", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      yield* SkillPlugin.Plugin.effect(
+        host({
+          skill: { list: () => Effect.die("unused skill.list"), transform: skill.transform, reload: skill.reload },
+        }),
+      ).pipe(
+        Effect.provide(config()),
+        Effect.provide(Flag.testLayer([], { app: { channel: "local" } })),
+        Effect.provide(localEnvironment),
+      )
+      const redsun = (yield* skill.list()).find((item) => item.id === "redsun")
+      expect(redsun?.content).toContain("opencode://")
+    }),
   )
 })

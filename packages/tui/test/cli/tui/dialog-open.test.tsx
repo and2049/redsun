@@ -1006,7 +1006,7 @@ async function renderOpen(
         </TuiAppProvider>
       </TestTuiContexts>
     ),
-    { width: 100, height: 30, kittyKeyboard: true },
+    { width: 100, height: 30, kittyKeyboard: true, targetFps: 240, maxFps: 1000 },
   )
   app.renderer.start()
 

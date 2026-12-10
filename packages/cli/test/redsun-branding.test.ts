@@ -6,7 +6,7 @@ const roots = ["../cli/src", "../tui/src"].map((dir) => path.resolve(import.meta
 // Hosted OpenCode services keep their product names, including Go subscription limits.
 const allowed = [
   /OpenCode Console/,
-  /OpenCode Go /,
+  /OpenCode Go\b/,
   /Connecting to OpenCode\.\.\./,
   /provider === "opencode"\) return "OpenCode"/,
 ]

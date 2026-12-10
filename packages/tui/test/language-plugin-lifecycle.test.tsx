@@ -54,6 +54,8 @@ export default {
   await using app = await createAppFixture({
     state: path.join(tmp.path, "state"),
     configDirectory,
+    // Wide enough that the plugin failure toast, drawn above the home footer, does not cover the footer's text.
+    width: 140,
     height: 40,
     configService: {
       path: configPath,
@@ -114,6 +116,9 @@ export default {
   expect(config.language).toBe("de")
   app.mockInput.pressEscape()
   await app.waitForFrame((frame) => !frame.includes("/ Language"))
+  // The config write above also reaches the plugin source watcher, whose reconcile runs 100ms after the last event and
+  // lets config win over a manual toggle. Toggling before it has run would have the plugin enabled again.
+  await Bun.sleep(400)
   app.mockInput.pressKey("F7")
   await app.waitForFrame((frame) => frame.includes("Plugins") && frame.includes("test.language.de"))
   await search("test.language.de")

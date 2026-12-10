@@ -3,7 +3,7 @@ import { Schema } from "effect"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { RemoteControl } from "@opencode/schema/remote-control"
 import { RemoteProjection } from "../src/remote-projection"
-import { RemoteAccess } from "../src/remote-access"
+import { RemoteControlAccess } from "../src/remote-control-access"
 
 test("companion history excludes opaque provider state, metadata, file URIs and raw errors", () => {
   const message = Schema.decodeUnknownSync(SessionMessage.Info)({
@@ -46,7 +46,7 @@ test("companion history excludes opaque provider state, metadata, file URIs and 
 })
 
 test("companion synchronization frames conform to their canonical event schemas", () => {
-  const frame = RemoteAccess.eventFrame(
+  const frame = RemoteControlAccess.eventFrame(
     'data: {"id":"evt_fixture","created":1,"type":"session.text.delta","data":{"text":"not forwarded"}}\n\n',
   )
   expect(Schema.is(RemoteControl.Sync)(JSON.parse(frame.slice(6)))).toBe(true)
@@ -71,7 +71,7 @@ test("companion idle markers preserve outcomes without exposing execution errors
 
 test("provider and model changes synchronize companions without exposing catalog payloads", () => {
   for (const type of ["provider.updated", "model.updated"]) {
-    const frame = RemoteAccess.eventFrame(
+    const frame = RemoteControlAccess.eventFrame(
       `data: ${JSON.stringify({ id: "evt_catalog", created: 1, type, data: { secret: "private-provider-state" } })}\n\n`,
     )
     expect(Schema.is(RemoteControl.Sync)(JSON.parse(frame.slice(6)))).toBe(true)

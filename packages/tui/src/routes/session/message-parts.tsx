@@ -6,13 +6,19 @@ import type {
   SessionMessageAssistantReasoning,
   SessionMessageAssistantText,
 } from "@opencode/client"
+import { viewerMedia, type MediaItem } from "../../component/media/model"
+import { MediaStrip } from "../../component/media/strip"
+import { useTranscriptMedia } from "../../config/flag"
 import { Spinner } from "../../component/spinner"
+import { useMedia } from "../../context/media"
 import { useTheme, useThemes } from "../../context/theme"
 import { reasoningSummary } from "../../context/thinking"
 import { usePlugin } from "../../plugin/context"
+import { inPart } from "./gallery"
 import { NAVIGATION_TINT, TRANSCRIPT_GUTTER, use } from "./render-context"
 import { tint } from "../../theme/color"
 import { useSessionLinks } from "../../ui/session-link"
+import { useInlineMath } from "../../ui/inline-math"
 import { FindText, useFindHighlight } from "./find-view"
 import type { FindPart } from "./find"
 
@@ -75,6 +81,7 @@ export function TextPart(props: {
       ? tint(theme.background.base, theme.accent, NAVIGATION_TINT)
       : theme.background.base
   const links = useSessionLinks()
+  const math = useInlineMath()
   const find = useFindHighlight(() => ({
     messageID: props.message.id,
     partID: props.partID,
@@ -87,6 +94,7 @@ export function TextPart(props: {
         <markdown
           ref={(renderable) => {
             links(renderable)
+            math(renderable)
             find(renderable)
           }}
           syntaxStyle={syntax()}
@@ -97,6 +105,35 @@ export function TextPart(props: {
           conceal={ctx.markdownMode() === "rendered"}
           fg={theme.markdown.text}
           bg={bg()}
+        />
+      </box>
+      <SessionMedia match={inPart(props.message.id, props.partID)} />
+    </Show>
+  )
+}
+
+// The gallery items `match` selects. A tile opens the viewer over the whole session's gallery at that item, while the
+// transcript shows media.
+export function SessionMedia(props: { match: (item: MediaItem) => boolean; paddingLeft?: number }) {
+  const ctx = use()
+  const media = useMedia()
+  const gallery = () => ctx.media?.() ?? []
+  const transcriptMedia = useTranscriptMedia()
+  const items = createMemo(() => (transcriptMedia() ? gallery().filter(props.match) : []))
+  const paddingLeft = () => props.paddingLeft ?? 3
+
+  return (
+    <Show when={items().length > 0}>
+      <box flexShrink={0} paddingTop={1} paddingLeft={paddingLeft()} paddingRight={2} paddingBottom={1}>
+        <MediaStrip
+          items={items()}
+          // The left border of a user message takes one more cell.
+          width={ctx.width - paddingLeft() - 3}
+          height={Math.max(4, Math.min(8, Math.floor(ctx.terminal.height / 4)))}
+          onOpen={(index) => {
+            const view = viewerMedia(gallery(), items()[index])
+            media.openViewer(view.items, view.index)
+          }}
         />
       </box>
     </Show>

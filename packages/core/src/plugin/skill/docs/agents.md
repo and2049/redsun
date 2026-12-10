@@ -42,11 +42,13 @@ redsun discovers project `.redsun` directories from the current directory to the
 .redsun/agents/team/reviewer.md  →  team/reviewer
 ```
 
+To set the agent ID explicitly instead of deriving it from the file path, add a string `name` field to the Markdown frontmatter. Any `agents.<id>` entry in `redsun.jsonc` must match that same ID to merge with the file, or omit `name` to keep the path-derived ID.
+
 ## Formats
 
 ### Markdown
 
-Frontmatter accepts the same fields as an `agents` configuration entry. The Markdown body becomes the agent's `system` prompt:
+Frontmatter accepts the same fields as an `agents` configuration entry, plus an optional `name` string that overrides the path-derived agent ID. The Markdown body becomes the agent's `system` prompt:
 
 ```md title=".redsun/agents/explainer.md"
 ---

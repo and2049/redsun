@@ -210,7 +210,7 @@ Check its status after restarting:
 redsun service status
 ```
 
-## [API](https://opencode.ai/docs/api)
+## [API](https://opencode.ai/docs/build/api)
 
 redsun exposes an HTTP API from its server. The API is described by an
 OpenAPI document available from the running server at `/openapi.json`, and

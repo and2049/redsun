@@ -32,7 +32,7 @@ export interface RpcApi<E = never, Options = RpcCallOptions, EventError = E> {
 
 export function make<CallError, EventError>(
   call: (input: RpcCallInput, options?: RpcCallOptions) => Effect.Effect<RpcCallOutput, CallError>,
-  subscribe: () => Stream.Stream<OpenCodeEvent, EventError>,
+  subscribe: (input: { readonly types: ReadonlyArray<RpcEvent["type"]> }) => Stream.Stream<OpenCodeEvent, EventError>,
 ): RpcApi<Exclude<CallError, RpcError | RpcInternalError> | Rpc.SystemError, RpcCallOptions, EventError> {
   return <D extends Rpc.Definition>(definition: D) => {
     const methods = Object.fromEntries(
@@ -64,16 +64,17 @@ export function make<CallError, EventError>(
     // SAFETY: Every runtime key comes from this definition, and each value is decoded through its corresponding schema.
     // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
     return Object.assign(methods, {
-      events: {
-        subscribe: (name: keyof D["events"] & string) => {
-          const type = RpcRuntime.eventType(definition, name)
-          if (!Object.hasOwn(definition.events, name)) return Stream.fail(new Error(`Unknown RPC event: ${type}`))
-          const schema = definition.events[name]
-          return subscribe().pipe(
-            Stream.filter((event): event is RpcEvent => event.type === type),
-            Stream.mapEffect((event) => RpcRuntime.event(definition, name, schema, event)),
-          )
-        },
+        events: {
+          subscribe: (name: keyof D["events"] & string) => {
+            const type = RpcRuntime.eventType(definition, name)
+            if (!Object.hasOwn(definition.events, name)) return Stream.fail(new Error(`Unknown RPC event: ${type}`))
+            const schema = definition.events[name]
+            // Select the RPC type upstream so unrelated events never fill this subscriber's queue.
+            return subscribe({ types: [type] }).pipe(
+              Stream.filter((event): event is RpcEvent => event.type === type),
+              Stream.mapEffect((event) => RpcRuntime.event(definition, name, schema, event)),
+            )
+          },
       },
     }) as RpcClient<D, Exclude<CallError, RpcError | RpcInternalError> | Rpc.SystemError, RpcCallOptions, EventError>
   }

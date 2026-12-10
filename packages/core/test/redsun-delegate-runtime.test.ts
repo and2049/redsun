@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test"
 import type { LanguageModelV3CallOptions } from "@ai-sdk/provider"
 import { LanguageModel } from "@opencode/ai"
-import { OpenAIChat } from "@opencode/ai/protocols"
+import { ChatCompletions } from "@opencode/ai/apis"
 import type { DelegatedRuntime as Runtime, DelegatedTurn } from "@opencode/plugin/effect/delegate"
 import { Agent } from "@opencode/schema/agent"
 import { Money } from "@opencode/schema/money"
@@ -50,11 +50,18 @@ const session = (parentID?: string) =>
   })
 
 const resolved = (provider: string) =>
-  SessionRunnerModel.resolved(LanguageModel.make({ id: "model-1", provider, route: OpenAIChat.route }), {
-    capabilities: { tools: true, input: ["text"], output: ["text"] },
-    cost: [],
-    limit: { context: 200_000, output: 32_000 },
-  })
+  SessionRunnerModel.resolved(
+    LanguageModel.make({
+      id: "model-1",
+      provider,
+      api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
+    }),
+    {
+      capabilities: { tools: true, input: ["text"], output: ["text"] },
+      cost: [],
+      limit: { context: 200_000, output: 32_000 },
+    },
+  )
 
 const transport = SessionModelTransport.Service.of({
   bind: () => ({ execute: () => Effect.die("unused WebSocket execution") }),
@@ -145,16 +152,16 @@ describe("delegated runtime registration", () => {
     Effect.gen(function* () {
       yield* register(runtime([]))
       const owned = yield* prepare(OWNED, "primary", "ses_parent")
-      expect(owned.request.headers).toMatchObject({
+      expect(owned.request.http?.headers).toMatchObject({
         "x-opencode-session-id": "ses_delegate",
         "x-opencode-parent-session-id": "ses_parent",
         "x-redsun-delegate-agent": "build",
         "x-redsun-delegate-kind": "primary",
       })
       const title = yield* prepare(OWNED, "title")
-      expect(title.request.headers).toMatchObject({ "x-redsun-delegate-kind": "title" })
+      expect(title.request.http?.headers).toMatchObject({ "x-redsun-delegate-kind": "title" })
       const other = yield* prepare("other-provider", "primary")
-      expect(Object.keys(other.request.headers ?? {}).some((key) => key.startsWith("x-redsun-delegate"))).toBe(
+      expect(Object.keys(other.request.http?.headers ?? {}).some((key) => key.startsWith("x-redsun-delegate"))).toBe(
         false,
       )
     }),
@@ -175,7 +182,7 @@ describe("delegated runtime registration", () => {
       yield* Effect.promise(() =>
         language.doStream({
           prompt: [],
-          headers: { ...prepared.request.headers, "x-redsun-delegate-message": "msg_step" },
+          headers: { ...prepared.request.http?.headers, "x-redsun-delegate-message": "msg_step" },
         }),
       )
 
@@ -218,7 +225,7 @@ describe("delegated runtime registration", () => {
       yield* Scope.close(scope, { _tag: "Success", value: undefined } as never)
       expect(yield* delegates.owns({ providerID: OWNED })).toBe(false)
       const untagged = yield* prepare(OWNED, "primary")
-      expect(untagged.request.headers?.["x-redsun-delegate-kind"]).toBeUndefined()
+      expect(untagged.request.http?.headers?.["x-redsun-delegate-kind"]).toBeUndefined()
     }),
   )
 })
@@ -426,5 +433,4 @@ describe("delegated runtime host capabilities", () => {
       ).toBeInstanceOf(Error)
     }),
   )
-
 })

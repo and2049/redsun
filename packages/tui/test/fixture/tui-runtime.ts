@@ -8,6 +8,11 @@ type ResolvedInput = Omit<Info, "attention" | "keybinds" | "leader"> & {
 }
 
 // Tests were written for the current designs, and the experimental new-designs flag is off by default.
+// The flags are copied, as upstream's fixture copies them: a test that edits its own config in place
+// would otherwise change the store's data before the update that is meant to report the change.
 export function createTuiResolvedConfig(input: ResolvedInput = {}) {
-  return resolve(input, { terminalSuspend: process.platform !== "win32" })
+  return resolve(
+    { ...input, experimental: { ...input.experimental } },
+    { terminalSuspend: process.platform !== "win32" },
+  )
 }

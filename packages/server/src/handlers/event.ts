@@ -5,7 +5,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"
 import { EventFeed } from "../event-feed"
 import { RemoteService } from "../remote-control"
-import { RemoteAccess } from "../remote-access"
+import { RemoteControlAccess } from "../remote-control-access"
 
 export const EventHandler = HttpApiBuilder.group(Api, "server.event", (handlers) =>
   Effect.gen(function* () {
@@ -31,7 +31,7 @@ export const EventHandler = HttpApiBuilder.group(Api, "server.event", (handlers)
           principal._tag === "None"
             ? source
             : source.pipe(
-                Stream.map(RemoteAccess.eventFrame),
+                Stream.map(RemoteControlAccess.eventFrame),
                 Stream.filter((frame) => frame !== ""),
                 Stream.merge(
                   Stream.fromEffect(

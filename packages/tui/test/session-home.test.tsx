@@ -35,7 +35,7 @@ test.each([
   // height 30 the 20-message first page fits within two viewports and revealOlderRows'
   // scrollTop guard would page instead of scrolling. A shorter viewport restores the
   // upstream geometry the modes assume.
-  const setup = await createTestRenderer({ width: 100, height: 22, kittyKeyboard: true })
+  const setup = await createTestRenderer({ width: 100, height: 22, kittyKeyboard: true, targetFps: 240, maxFps: 1000 })
   await setup.renderer.setupTerminal()
   setup.renderer.start()
   const session = {
@@ -66,10 +66,23 @@ test.each([
         },
   )
   const pages: { end: number; limit: number }[] = []
+  const pageWaiters = new Set<() => void>()
+  const waitForPage = (match: () => boolean) => {
+    if (match()) return Promise.resolve()
+    const deferred = Promise.withResolvers<void>()
+    const check = () => {
+      if (!match()) return
+      pageWaiters.delete(check)
+      deferred.resolve()
+    }
+    pageWaiters.add(check)
+    return deferred.promise
+  }
   const release = Promise.withResolvers<void>()
   const finish = Promise.withResolvers<void>()
   const prior = Promise.withResolvers<void>()
   const aborted = Promise.withResolvers<void>()
+  const ready = Promise.withResolvers<void>()
   const events = createEventStream()
   const calls = createFetch(async (url, request) => {
     if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
@@ -79,6 +92,7 @@ test.each([
       const limit = Number(url.searchParams.get("limit"))
       const start = Math.max(0, end - limit)
       pages.push({ end, limit })
+      pageWaiters.forEach((check) => check())
       if (end < messages.length) {
         request.signal.addEventListener("abort", () => aborted.resolve(), { once: true })
         await (mode.startsWith("prepend") && limit === 20 ? prior.promise : release.promise)
@@ -113,12 +127,14 @@ test.each([
         update: async () => ({}),
       },
       packages: { prepare: async () => ({ directory: "" }) },
-      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: () => {} }),
+      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: ready.resolve }),
       args: { sessionID: "ses_test" },
       log: () => {},
     }).pipe(Effect.provide(Global.layerWith({ state: state.path })), Effect.provide(FileSystem.layerNoop({}))),
   )
   try {
+    // Frame passes count from the app's first frame; before it, run() is still fetching the location and scanning plugins.
+    await Promise.race([ready.promise, task])
     await waitForHighlightedFrame(setup, (frame) => frame.includes("History message 0399"))
     const findScrollBox = (root: Renderable): ScrollBoxRenderable | undefined =>
       root instanceof ScrollBoxRenderable && root.getRenderable("message-399")
@@ -180,11 +196,11 @@ test.each([
 
     if (mode.startsWith("prepend")) {
       setup.mockInput.pressKey(mode === "prepend-navigation" ? "F9" : "F8")
-      await setup.waitFor(() => pages.length === 2)
+      await waitForPage(() => pages.length === 2)
       setup.mockInput.pressKey("HOME")
       await setup.waitForFrame((frame) => frame.includes("Loading session history"))
       prior.resolve()
-      await setup.waitFor(() => pages.some((page) => page.end === 360 && page.limit === 200))
+      await waitForPage(() => pages.some((page) => page.end === 360 && page.limit === 200))
       await setup.waitForVisualIdle()
       expect(visible()).toBe(before)
       expect(setup.captureCharFrame()).toContain("Loading session history")
@@ -201,6 +217,7 @@ test.each([
         expect(mounted()).toHaveLength(40)
         return
       }
+      await waitForPage(() => pages.some((page) => page.end === 0))
       await setup.waitForFrame(
         (frame) => frame.includes("History message 0000") && !frame.includes("Loading session history"),
       )
@@ -211,6 +228,7 @@ test.each([
     setup.mockInput.pressKey("HOME")
     await setup.waitForFrame((frame) => frame.includes("Loading session history…"))
     setup.mockInput.pressKey("HOME")
+    await waitForPage(() => pages.some((page) => page.end === 380 && page.limit === 200))
     await setup.waitForVisualIdle()
     expect(pages).toEqual([
       { end: 400, limit: 20 },
@@ -237,6 +255,7 @@ test.each([
     if (mode === "mixed") {
       release.resolve()
       finish.resolve()
+      await waitForPage(() => pages.some((page) => page.end === 0))
       await setup.waitForFrame(
         (frame) => frame.includes("History message 0000") && !frame.includes("Loading session history"),
       )
@@ -251,6 +270,7 @@ test.each([
     if (mode.startsWith("settling")) {
       release.resolve()
       finish.resolve()
+      await waitForPage(() => pages.some((page) => page.end === 0))
       await setup.waitFor(() => navigated)
       await setup.waitForVisualIdle()
       expect(mounted().map((child) => child.id)).toEqual(messages.slice(0, 60).map((message) => message.id))
@@ -279,6 +299,7 @@ test.each([
       await setup.waitForFrame((frame) => !frame.includes("Loading session history"))
       release.resolve()
       finish.resolve()
+      await waitForPage(() => pages.some((page) => page.end === 380 && page.limit === 20))
       await setup.waitFor(() => Boolean(scroll.getRenderable("message-360")))
       await setup.waitForVisualIdle()
       expect(setup.captureCharFrame()).toContain("History message 0379")
@@ -293,6 +314,7 @@ test.each([
     if (mode === "failure") {
       release.resolve()
       finish.resolve()
+      await waitForPage(() => pages.some((page) => page.end === 0))
       await setup.waitForFrame((frame) => !frame.includes("Loading session history"))
       events.emit({
         id: "evt_live",
@@ -308,6 +330,7 @@ test.each([
       await setup.waitForFrame((frame) => frame.includes("Live message after failure"))
       expect(mounted()).toHaveLength(21)
       setup.mockInput.pressKey("HOME")
+      await waitForPage(() => pages.filter((page) => page.end === 0).length === 2)
       await setup.waitForFrame(
         (frame) => frame.includes("History message 0000") && !frame.includes("Loading session history"),
       )
@@ -349,10 +372,11 @@ test.each([
       expect(setup.captureCharFrame()).not.toContain("History message 0000")
       setup.renderer.off("frame", capture)
       setup.mockInput.pressKey("HOME")
+      await waitForPage(() => pages.some((page) => page.end === 0))
     }
     if (!mode.endsWith("cancel")) {
       release.resolve()
-      await setup.waitFor(() => pages.some((page) => page.end === 0))
+      await waitForPage(() => pages.some((page) => page.end === 0))
       await setup.waitForVisualIdle()
       expect(frames).toEqual([before])
       finish.resolve()

@@ -10,7 +10,7 @@ import { tmpdir } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import type { BackendSnapshot } from "redsun-remote-control"
 import { RemoteService } from "../src/remote-control"
-import { RemoteAccess } from "../src/remote-access"
+import { RemoteControlAccess } from "../src/remote-control-access"
 import type { RemoteTunnel } from "../src/remote-tunnel"
 import { ServerProcess } from "../src/process"
 import { DEFAULT_THEMES } from "@opencode/theme/tui"
@@ -208,8 +208,9 @@ test("companion startup errors do not disable policy and enrollment retries star
 })
 
 test("remote route and structured payload allowlists are closed", () => {
-  expect(RemoteAccess.route("GET", "/api/remote/theme")).toBe(true)
-  for (const method of ["POST", "PUT", "DELETE"]) expect(RemoteAccess.route(method, "/api/remote/theme")).toBe(false)
+  expect(RemoteControlAccess.route("GET", "/api/remote/theme")).toBe(true)
+  for (const method of ["POST", "PUT", "DELETE"])
+    expect(RemoteControlAccess.route(method, "/api/remote/theme")).toBe(false)
   for (const route of [
     "/api/config",
     "/api/credential",
@@ -221,11 +222,15 @@ test("remote route and structured payload allowlists are closed", () => {
     "/api/rpc",
     "/api/session/global/form",
   ])
-    for (const method of ["GET", "POST", "PUT", "DELETE"]) expect(RemoteAccess.route(method, route)).toBe(false)
+    for (const method of ["GET", "POST", "PUT", "DELETE"]) expect(RemoteControlAccess.route(method, route)).toBe(false)
   const route = "/api/session/ses_test/prompt"
-  expect(RemoteAccess.payload(route, { id: "msg_test", text: "hello" })).toBe(true)
+  expect(RemoteControlAccess.payload(route, { id: "msg_test", text: "hello" })).toBe(true)
   expect(
-    RemoteAccess.payload(route, { id: "msg_test", text: "hello", files: [{ uri: "data:text/plain;base64,aGk=" }] }),
+    RemoteControlAccess.payload(route, {
+      id: "msg_test",
+      text: "hello",
+      files: [{ uri: "data:text/plain;base64,aGk=" }],
+    }),
   ).toBe(true)
   for (const extra of [
     { files: [{ uri: "file:///private" }] },
@@ -235,13 +240,17 @@ test("remote route and structured payload allowlists are closed", () => {
     { files: [{ uri: "data:text/plain;base64,aGk=", injected: true }] },
     { resume: false },
   ])
-    expect(RemoteAccess.payload(route, { id: "msg_test", text: "hello", ...extra })).toBe(false)
-  expect(RemoteAccess.payload(route, { text: "missing reconciliation ID" })).toBe(false)
+    expect(RemoteControlAccess.payload(route, { id: "msg_test", text: "hello", ...extra })).toBe(false)
+  expect(RemoteControlAccess.payload(route, { text: "missing reconciliation ID" })).toBe(false)
   expect(
-    RemoteAccess.eventFrame('data: {"id":"evt_test","type":"credential.updated","data":{"secret":"fixture"}}\n\n'),
+    RemoteControlAccess.eventFrame(
+      'data: {"id":"evt_test","type":"credential.updated","data":{"secret":"fixture"}}\n\n',
+    ),
   ).toBe("")
   expect(
-    RemoteAccess.eventFrame('data: {"id":"evt_test","type":"session.text.delta","data":{"secret":"fixture"}}\n\n'),
+    RemoteControlAccess.eventFrame(
+      'data: {"id":"evt_test","type":"session.text.delta","data":{"secret":"fixture"}}\n\n',
+    ),
   ).toBe('data: {"id":"evt_test","created":0,"type":"remote.sync","data":{}}\n\n')
 })
 

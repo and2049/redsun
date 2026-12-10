@@ -17,12 +17,30 @@ import { DialogFreeModels } from "./dialog-model-free"
 import { FavoriteMarker, isFreeModel, prioritizeFavorites, sortModelOptions } from "./model-options"
 import { DialogUsage, useUsageLimits } from "./usage"
 
+const signInDefaults = new Map([["google-ai-plan", { modelID: "gemini-4-hydrogen", variant: "high" }]])
+
+/** After a sign-in: selects the provider's recommended model, or lists the models the integration just connected. */
+export function openAfterSignIn(
+  local: ReturnType<typeof useLocal>,
+  dialog: ReturnType<typeof useDialog>,
+  integrationID?: string,
+) {
+  const preset = integrationID ? signInDefaults.get(integrationID) : undefined
+  const model = integrationID && preset ? { providerID: integrationID, modelID: preset.modelID } : undefined
+  if (!preset || !model || !local.model.available(model)) {
+    dialog.replace(() => <DialogModel integrationID={integrationID} />)
+    return
+  }
+  local.model.set(model, { recent: true })
+  if (local.model.variant.list().includes(preset.variant)) local.model.variant.set(preset.variant)
+  dialog.clear()
+}
+
 export function DialogModel(props: {
   integrationID?: string
   title?: string
   current?: { providerID: string; modelID: string }
   closeOnSelect?: boolean
-  includeSpeeds?: boolean
   onSelect?: (model: { providerID: string; modelID: string }) => void
 }) {
   const local = useLocal()
@@ -53,9 +71,7 @@ export function DialogModel(props: {
 
   function connect() {
     dialog.replace(() => (
-      <DialogIntegration
-        onConnected={(integrationID) => dialog.replace(() => <DialogModel integrationID={integrationID} />)}
-      />
+      <DialogIntegration onConnected={(integrationID) => openAfterSignIn(local, dialog, integrationID)} />
     ))
   }
 
@@ -67,7 +83,6 @@ export function DialogModel(props: {
           integrationID={props.integrationID}
           title={props.title}
           current={props.current}
-          includeSpeeds={props.includeSpeeds}
           onSelect={select}
           onConnect={connect}
         />
@@ -79,7 +94,6 @@ export function DialogModel(props: {
 }
 
 function DialogConnectedModels(props: {
-  includeSpeeds?: boolean
   // Lists only the models of this integration's providers, such as OpenCode's workspace and OpenCode Go.
   integrationID?: string
   title?: string
@@ -142,10 +156,6 @@ function DialogConnectedModels(props: {
             !props.integrationID ||
             model.providerID === props.integrationID ||
             providers().get(model.providerID)?.integrationID === props.integrationID,
-        )
-        // A model's faster and slower speeds are chosen with the speed selector.
-        .filter(
-          (model) => props.includeSpeeds || !local.model.isSpeed({ providerID: model.providerID, modelID: model.id }),
         )
         .map((model) => {
           const provider = providers().get(model.providerID)
@@ -316,7 +326,7 @@ function DialogConnectedModels(props: {
       flat={true}
       skipFilter={true}
       title={title()}
-      current={props.current ?? local.model.standard()}
+      current={props.current ?? local.model.current()}
       focusCurrent={false}
     />
   )
