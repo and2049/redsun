@@ -12,6 +12,7 @@ import path from "path"
 import { AbsolutePath } from "../schema.js"
 import { Skill } from "../skill.js"
 import { Config } from "../config.js"
+import { Environment } from "../environment/index.js"
 import { Flag } from "../flag.js"
 import opencodeContent from "./skill/opencode.md" with { type: "text" }
 import reportContent from "./skill/report.md" with { type: "text" }
@@ -39,7 +40,9 @@ export const Plugin = define({
     yield* materializeDocs(ctx.app, directory).pipe(
       Effect.catchCause((cause) => Effect.logWarning("failed to write redsun docs", { directory, cause })),
     )
-    const api = yield* Flag.enabled("opencode_api")
+    const environment = yield* Environment.Service
+    // The API section and its files describe `opencode://` fetch, which only a local environment has.
+    const api = environment.id === Environment.localID && (yield* Flag.enabled("opencode_api"))
     const skills = yield* Skill.Service
     // Skill.Service rather than ctx.skill, whose editor can't add a skill's files.
     yield* skills.transform((editor) => {

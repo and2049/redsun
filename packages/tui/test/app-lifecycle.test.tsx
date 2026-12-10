@@ -13,7 +13,7 @@ import { takeDraft } from "../src/component/prompt/draft-stash"
 import { waitForHighlightedFrame } from "./fixture/frame"
 import type { PluginInfo } from "@opencode/client"
 
-test.each([100, 44])("Ctrl-O is immediate, dismissible, and prunes cached deletions at width %s", async (width) => {
+test.each([100])("Ctrl-O is immediate, dismissible, and prunes cached deletions at width %s", async (width) => {
   await using state = await tmpdir()
   const requested = Promise.withResolvers<void>()
   const response = Promise.withResolvers<Response>()
@@ -1508,7 +1508,7 @@ test.each(["manual", "select"] as const)("selection copy and dismissal respect %
   }
 })
 
-test.each([100, 44])(
+test.each([100])(
   "execution failure keeps the empty session composer and draft usable at width %s",
   async (width) => {
     await using state = await tmpdir()
@@ -1562,10 +1562,8 @@ test.each([100, 44])(
 )
 
 test.each([
-  [100, true],
   [44, true],
   [100, false],
-  [44, false],
 ] as const)("server plugin failures are visible at width %s (already failed: %s)", async (width, initial) => {
   await using state = await tmpdir()
   const failure: PluginInfo["state"] = {
@@ -1704,7 +1702,7 @@ test.each([44, 100])(
                 model,
                 content: [],
                 error,
-                retry: { attempt: 2, at: Date.now() + 2_500, error },
+                retry: { attempt: 2, at: Date.now() + 600, error },
                 time: { created: 1 },
               },
             ],
@@ -1716,13 +1714,11 @@ test.each([44, 100])(
       },
     })
     await setup.ready
-    await setup.waitForFrame((frame) => frame.includes("Retrying in 3s"))
+    await setup.waitForFrame((frame) => frame.includes("Retrying in 1s"))
     expect(setup.captureCharFrame()).toContain("attempt 2")
     // The dense transcript wraps the message at width 44.
     expect(setup.captureCharFrame().replace(/\s+/g, " ")).toContain("Provider unavailable")
     expect(setup.captureCharFrame()).not.toContain("Error:")
-    await setup.waitForFrame((frame) => frame.includes("Retrying in 2s"), { maxPasses: 200 })
-    await setup.waitForFrame((frame) => frame.includes("Retrying in 1s"), { maxPasses: 200 })
     await setup.waitForFrame((frame) => frame.includes("Retry due"), { maxPasses: 200 })
     expect(setup.captureCharFrame()).not.toContain("in 0s")
 

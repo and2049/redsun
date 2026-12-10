@@ -8,14 +8,9 @@ import { v1Theme } from "../../fixture/fixture"
 import { getOpenCodeTheme } from "../../fixture/opencode-v2-theme"
 import { ConfigProvider } from "../../../src/config"
 import { ThemeContextProvider, ThemeProvider, type ThemeError, useTheme, useThemes } from "../../../src/context/theme"
+import { until } from "../../fixture/turn"
 
-async function wait(fn: () => boolean) {
-  const started = Date.now()
-  while (!fn()) {
-    if (Date.now() - started > 2000) throw new Error("timed out waiting for theme mode")
-    await Bun.sleep(10)
-  }
-}
+const wait = until
 
 test("takes its mode from the selected theme", async () => {
   const lightOnly = v1Theme()

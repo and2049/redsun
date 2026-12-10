@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import type { LanguageModelV3StreamPart } from "@ai-sdk/provider"
 import { LanguageModel } from "@opencode/ai"
-import { OpenAIChat } from "@opencode/ai/protocols"
+import { ChatCompletions } from "@opencode/ai/apis"
 import { Agent } from "@opencode/schema/agent"
 import { Money } from "@opencode/schema/money"
 import { Session } from "@opencode/schema/session"
@@ -226,7 +226,11 @@ describe("ACP runtime plugin through the real host", () => {
           session,
           agent: Agent.ID.make("build"),
           model: SessionRunnerModel.resolved(
-            LanguageModel.make({ id: "default", provider: "fake", route: OpenAIChat.route }),
+            LanguageModel.make({
+              id: "default",
+              provider: "fake",
+              api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
+            }),
             {
               capabilities: { tools: true, input: ["text"], output: ["text"] },
               cost: [],
@@ -244,7 +248,7 @@ describe("ACP runtime plugin through the real host", () => {
           (
             await language.doStream({
               prompt: [{ role: "user", content: [{ type: "text", text: "echo from the host" }] }],
-              headers: prepared.request.headers,
+              headers: prepared.request.http?.headers,
             })
           ).stream,
         ),

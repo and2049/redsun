@@ -5,7 +5,6 @@ import { Deferred, Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { Config } from "@opencode/core/config"
 import { Directory, Document, type Entry, Event, Info } from "@opencode/schema/config"
 import { ConfigSkillPlugin } from "@opencode/core/config/plugin/skill"
-import { ConfigCompatibilityPlugin } from "@opencode/core/config/plugin/compatibility"
 import { SkillFile } from "@opencode/core/config/plugin/skill-file"
 import { SkillScan } from "@opencode/core/config/plugin/skill-scan"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -63,7 +62,7 @@ const startEntries = Effect.fnUntraced(function* (
       reload: service.reload,
     },
   })
-  yield* ConfigCompatibilityPlugin.Plugin.effect(pluginHost).pipe(
+  yield* ConfigSkillPlugin.CompatibilityPlugin.effect(pluginHost).pipe(
     Effect.provide(Config.testLayer(entries, compatibility)),
   )
   yield* ConfigSkillPlugin.Plugin.effect(pluginHost).pipe(
@@ -422,7 +421,15 @@ describe("ConfigSkillPlugin.Plugin", () => {
             await fs.mkdir(path.join(source, "deploy"), { recursive: true })
             await write(source, "deploy", "Deploy")
           })
-          yield* emitAndWait({ type: "create", path: source })
+          // The new watch is listed once its native subscription starts, a moment before its stream listens, so an event
+          // emitted in between is dropped. The rescan that adds the watch can also find the directory and load the skill
+          // by itself, before emitAndWait would subscribe. Wait for the skill, emitting again while it is missing.
+          const deadline = Date.now() + 10_000
+          while (!(yield* skill.list()).some((item) => item.id === Skill.ID.make("deploy"))) {
+            if (Date.now() > deadline) return yield* Effect.die(new Error("the deploy skill was never loaded"))
+            yield* watcher.emit({ type: "create", path: source })
+            yield* Effect.sleep("200 millis")
+          }
           expect((yield* skill.list()).map((item) => item.id)).toEqual([Skill.ID.make("deploy")])
         }),
       ),
@@ -560,7 +567,7 @@ describe("ConfigSkillPlugin.Plugin", () => {
           const service = yield* Skill.Service
           const configTest = yield* Config.Test
           let reloads = 0
-          yield* ConfigCompatibilityPlugin.Plugin.effect(
+          yield* ConfigSkillPlugin.CompatibilityPlugin.effect(
             host({
               skill: {
                 list: () => Effect.die("unused skill.list"),

@@ -90,7 +90,8 @@ Configure mouse capture, scrolling, editor context, pastes, and prompt image pre
   "prompt": {
     "editor": true,
     "paste": "compact",
-    "image_preview": false
+    "image_preview": false,
+    "hints": true
   }
 }
 ```
@@ -105,6 +106,7 @@ Configure mouse capture, scrolling, editor context, pastes, and prompt image pre
 | `prompt.editor`        | boolean                  | Includes the active editor file or selection as prompt context.               |
 | `prompt.paste`         | `compact` or `full`      | Shows large pastes as compact placeholders or as full text.                   |
 | `prompt.image_preview` | boolean                  | Shows image attachment previews above the prompt input.                       |
+| `prompt.hints`         | boolean                  | Shows the agent and command shortcut hints under the prompt input.            |
 
 </div>
 

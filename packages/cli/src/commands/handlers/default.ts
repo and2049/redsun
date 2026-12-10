@@ -1,6 +1,5 @@
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
-import { run } from "@opencode/tui"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { Config } from "../../config"
@@ -10,7 +9,8 @@ import { ServerConnection } from "../../services/server-connection"
 import { Updater } from "../../services/updater"
 import { UpdatePreflight } from "../../services/update-preflight"
 import { Npm } from "@opencode/util/npm"
-import { OPENCODE_CHANNEL, OPENCODE_HIGHLIGHTS, OPENCODE_VERSION } from "../../version"
+import { OPENCODE_CHANNEL, OPENCODE_HIGHLIGHTS, OPENCODE_LOCAL, OPENCODE_VERSION } from "../../version"
+import { ProgramResumeToken } from "../../program-resume-token"
 import { Env } from "../../env"
 import { Service } from "@opencode/client/effect/service"
 import { OpenCode } from "@opencode/client/promise"
@@ -18,6 +18,28 @@ import { findSession } from "../../session-target"
 import { errorMessage } from "../../util/error"
 
 export default Runtime.handler(Commands, (input) => launch(input))
+
+/**
+ * The command a terminal runs to reopen this TUI after it restarts (OSC 7577). A source checkout has no command on
+ * PATH to name, and a server given by --server may need a password the command cannot carry. --prompt would be sent
+ * again and --auto is granted each time, so neither is kept.
+ */
+export function resumeCommand(
+  input: Pick<Runtime.Input<typeof Commands>, "standalone" | "client" | "plugin">,
+  options: { readonly token: string | undefined; readonly local: boolean; readonly source: boolean },
+) {
+  if (!options.token || !options.local || options.source) return
+  return {
+    token: options.token,
+    argv: [
+      Commands.name,
+      ...(input.standalone ? ["--standalone"] : []),
+      ...Option.match(input.client, { onNone: () => [], onSome: (name) => ["--client", name] }),
+      ...input.plugin.flatMap((plugin) => ["--plugin", plugin]),
+    ],
+    cwd: process.cwd(),
+  }
+}
 
 /** Opens the TUI for the root command's arguments; `redsun attach` reuses it after pairing. */
 export const launch = (input: Runtime.Input<typeof Commands>) =>
@@ -116,6 +138,7 @@ export const launch = (input: Runtime.Input<typeof Commands>) =>
     const runFork = Effect.runForkWith(context)
     const runPromise = Effect.runPromiseWith(context)
     const service = server.service
+    const { run } = yield* Effect.promise(() => import("@opencode/tui"))
     yield* run({
       app: {
         name: Option.getOrUndefined(input.client) ?? process.env.OPENCODE_CLIENT ?? "redsun",
@@ -148,6 +171,11 @@ export const launch = (input: Runtime.Input<typeof Commands>) =>
         update: (update) => runPromise(config.update(update)),
       },
       plugins: input.plugin.length ? input.plugin : undefined,
+      resume: resumeCommand(input, {
+        token: ProgramResumeToken.take(),
+        local: requestedServer === undefined,
+        source: OPENCODE_LOCAL,
+      }),
       updater: {
         remote: requestedServer !== undefined,
         subscribe: (notify) => {

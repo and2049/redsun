@@ -22,15 +22,15 @@ function setup(initial: PendingSession[] = []) {
 
 test("reports a blocked session on the root and its own record", () => {
   const status = setup()
-  expect(status.reports).toEqual([{ state: "idle", app: "opencode" }])
+  expect(status.reports).toEqual([{ state: "idle", app: "redsun" }])
   status.reports.length = 0
 
   status.setSessions([
     { id: "ses_a", title: "Fix\nbuild", state: "blocked", kind: "permission", message: "Allow bash?" },
   ])
   expect(status.reports).toEqual([
-    { state: "blocked", kind: "permission", app: "opencode", title: "Fix build", message: "Allow bash?" },
-    { state: "blocked", kind: "permission", id: "ses_a", app: "opencode", title: "Fix build", message: "Allow bash?" },
+    { state: "blocked", kind: "permission", app: "redsun", title: "Fix build", message: "Allow bash?" },
+    { state: "blocked", kind: "permission", id: "ses_a", app: "redsun", title: "Fix build", message: "Allow bash?" },
   ])
   status.dispose()
 })
@@ -41,14 +41,14 @@ test("summarizes several pending sessions and clears resolved ones", () => {
     { id: "ses_b", state: "blocked", kind: "question", message: "Pick one" },
     { id: "ses_c", state: "working" },
   ])
-  expect(status.reports[0]).toEqual({ state: "blocked", app: "opencode", message: "2 sessions need input" })
+  expect(status.reports[0]).toEqual({ state: "blocked", app: "redsun", message: "2 sessions need input" })
   status.reports.length = 0
 
   status.setSessions([{ id: "ses_c", state: "working" }])
   expect(status.reports).toEqual([
     { state: "clear", id: "ses_a" },
     { state: "clear", id: "ses_b" },
-    { state: "working", app: "opencode" },
+    { state: "working", app: "redsun" },
   ])
   status.reports.length = 0
 
@@ -70,4 +70,53 @@ test("clips long titles to the protocol byte limit", () => {
   expect(new TextEncoder().encode(title).byteLength).toBeLessThanOrEqual(192)
   expect(title?.endsWith("é…")).toBe(true)
   status.dispose()
+})
+
+test("reports how a turn ended until the session is busy or blocked again", () => {
+  const status = setup([{ id: "ses_a", title: "Fix build", state: "done" }])
+  expect(status.reports).toEqual([
+    { state: "done", app: "redsun", title: "Fix build" },
+    { state: "done", id: "ses_a", app: "redsun", title: "Fix build" },
+  ])
+  status.reports.length = 0
+
+  status.setSessions([{ id: "ses_a", title: "Fix build", state: "error", message: "Rate\nlimited" }])
+  expect(status.reports).toEqual([
+    { state: "error", app: "redsun", title: "Fix build", message: "Rate limited" },
+    { state: "error", id: "ses_a", app: "redsun", title: "Fix build", message: "Rate limited" },
+  ])
+  status.reports.length = 0
+
+  status.setSessions([{ id: "ses_a", title: "Fix build", state: "working" }])
+  expect(status.reports[0]).toEqual({ state: "working", app: "redsun", title: "Fix build" })
+  status.reports.length = 0
+
+  status.setSessions([])
+  expect(status.reports).toEqual([
+    { state: "clear", id: "ses_a" },
+    { state: "idle", app: "redsun" },
+  ])
+  status.dispose()
+})
+
+test("a session that needs input or is working outranks one that ended", () => {
+  const records = (sessions: PendingSession[]) => programStatusReports(sessions).get("")
+  expect(
+    records([
+      { id: "ses_a", state: "done" },
+      { id: "ses_b", state: "working" },
+    ]),
+  ).toMatchObject({ state: "working" })
+  expect(
+    records([
+      { id: "ses_a", state: "error", message: "failed" },
+      { id: "ses_b", state: "blocked", kind: "question" },
+    ]),
+  ).toMatchObject({ state: "blocked" })
+  expect(
+    records([
+      { id: "ses_a", state: "done" },
+      { id: "ses_b", state: "error", message: "failed" },
+    ]),
+  ).toMatchObject({ state: "error", message: "failed" })
 })

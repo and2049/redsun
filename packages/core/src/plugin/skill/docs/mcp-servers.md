@@ -163,17 +163,17 @@ Use configuration for other options. Store secrets in environment variables rath
 }
 ```
 
-| Field      | Required | Description                                                                                                  |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `type`     | Yes      | Must be `"remote"`.                                                                                          |
-| `url`      | Yes      | Absolute Streamable HTTP endpoint.                                                                           |
-| `headers`  | No       | String HTTP headers sent to the endpoint.                                                                    |
-| `oauth`    | No       | OAuth settings, or `false` to disable OAuth.                                                                 |
-| `disabled` | No       | Prevents connection when `true`. Defaults to `false`.                                                        |
-| `codemode` | No       | Set to `false` to expose tools directly instead of through Code Mode. Defaults to `true`.                    |
-| `timeout`  | No       | Per-server timeout overrides.                                                                                |
-| `protocol` | No       | `auto` (default), `legacy`, or `2026-07-28`. See [Protocol version](#protocol-version).                      |
-| `pool`     | No       | Share one connection across directories. Defaults to `false`. See [Shared connections](#shared-connections). |
+| Field      | Required | Description                                                                                                 |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `type`     | Yes      | Must be `"remote"`.                                                                                         |
+| `url`      | Yes      | Absolute Streamable HTTP endpoint.                                                                          |
+| `headers`  | No       | String HTTP headers sent to the endpoint.                                                                   |
+| `oauth`    | No       | OAuth settings, or `false` to disable OAuth.                                                                |
+| `disabled` | No       | Prevents connection when `true`. Defaults to `false`.                                                       |
+| `codemode` | No       | Set to `false` to expose tools directly instead of through Code Mode. Defaults to `true`.                   |
+| `timeout`  | No       | Per-server timeout overrides.                                                                               |
+| `protocol` | No       | `auto` (default), `legacy`, or `2026-07-28`. See [Protocol version](#protocol-version).                     |
+| `pool`     | No       | Share one connection across directories. Defaults to `true`. See [Shared connections](#shared-connections). |
 
 Use `oauth: false` only when the server exclusively uses an API key or another header credential:
 
@@ -359,7 +359,7 @@ Probing an older local server adds a short-lived extra process and can wait up t
 
 ## Shared connections
 
-One redsun server can have many directories open, and each one connects to every MCP server on its own. Set `pool` to `true` to let directories with the same server settings share one connection and one tool list:
+One redsun server can have many directories open. Directories with the same settings for a remote server share one connection and one tool list. Set `pool` to `false` to give each directory its own:
 
 ```jsonc title="redsun.jsonc"
 {
@@ -369,12 +369,14 @@ One redsun server can have many directories open, and each one connects to every
       "cloudflare": {
         "type": "remote",
         "url": "https://mcp.cloudflare.com/mcp",
-        "pool": true,
+        "pool": false,
       },
     },
   },
 }
 ```
+
+Local servers run once per directory unless you set `pool` to `true`.
 
 - Only connections on the 2026-07-28 revision are shared. A server that answers with an older revision, or one set to `legacy`, keeps one connection per directory.
 - Directories share a connection only when everything that changes it matches: the URL, headers, OAuth settings and signed-in account for a remote server, and the command, working directory and environment for a local one. Timeouts and `protocol` must match too. The server's name doesn't need to, but sign-ins are stored per name, so an OAuth server is shared only under the same name.

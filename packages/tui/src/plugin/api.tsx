@@ -17,6 +17,7 @@ import type {
   Context,
   Dialog,
   DialogSelectOptions,
+  InlineMathRenderer,
   Page,
   SlotClaim,
   SlotMap,
@@ -64,16 +65,22 @@ export type RegisteredSlot = {
 
 const placements = ["prepend", "append", "before", "after", "replace"] as const satisfies readonly PlacementKind[]
 
+export type RegistryKind = "routes" | "slots" | "markdown" | "inlineMath" | "i18n"
+
+/** The one name a plugin's inline math renderer registers under. */
+export const INLINE_MATH = "math"
+
 // The provider's registration store, narrowed to what a plugin context needs:
 // route/slot registration lands there, but ordering and lifecycle stay owned
 // by the provider.
 export type Registry = {
-  has(kind: "routes" | "slots" | "markdown" | "i18n", name: string): boolean
+  has(kind: RegistryKind, name: string): boolean
   set(kind: "routes", name: string, page: Page): void
   set(kind: "slots", name: string, claim: RegisteredSlot): void
   set(kind: "markdown", name: string, render: MarkdownCodeBlockRenderer): void
+  set(kind: "inlineMath", name: typeof INLINE_MATH, render: InlineMathRenderer): void
   set(kind: "i18n", name: string, contribution: LanguageContribution): void
-  remove(kind: "routes" | "slots" | "markdown" | "i18n", name: string): void
+  remove(kind: RegistryKind, name: string): void
   active(): boolean
 }
 
@@ -170,7 +177,7 @@ export function createPluginContext(input: {
   }
   // Unregistering after deactivation is a no-op: deactivate already resets
   // the registration's routes and slots wholesale.
-  const registration = (kind: "routes" | "slots" | "markdown" | "i18n", name: string) => {
+  const registration = (kind: RegistryKind, name: string) => {
     let registered = true
     const unregister = () => {
       if (!registered) return
@@ -248,6 +255,11 @@ export function createPluginContext(input: {
         }
         input.registry.set("markdown", name, render)
         return registration("markdown", name)
+      },
+      registerInlineMathRenderer(render) {
+        if (input.registry.has("inlineMath", INLINE_MATH)) throw new Error("Inline math renderer already registered")
+        input.registry.set("inlineMath", INLINE_MATH, render)
+        return registration("inlineMath", INLINE_MATH)
       },
     },
     keymap: {

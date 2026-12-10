@@ -5,7 +5,7 @@ import { Effect, Layer } from "effect"
 import { Agent } from "@opencode/core/agent"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Environments } from "@opencode/core/environment/environments"
+import { Environments } from "@opencode/core/environments"
 import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
 import { Environment, makeMemoryDriver } from "@opencode/core/environment/index"
 import { FileAccess } from "@opencode/core/file-access"
@@ -138,17 +138,7 @@ const buildLayer = (options: {
             ),
           ]
         : []),
-      WorkspaceDriver.node.replace(
-        Layer.succeed(
-          WorkspaceDriver.RegistryService,
-          WorkspaceDriver.RegistryService.of({
-            get: (provider) =>
-              provider === "fake"
-                ? Effect.succeed(options.driver)
-                : Effect.fail(new WorkspaceDriver.ProviderNotFound({ provider })),
-          }),
-        ),
-      ),
+      WorkspaceDriver.node.replace(WorkspaceDriver.registryNode({ fake: options.driver })),
     ],
   )
 
@@ -313,9 +303,14 @@ describe("CdTool", () => {
         const cd = yield* registerCd
         if (!cd) throw new Error("expected cd tool")
         const corrected = yield* execute(cd, { path: outside.path }, makeContext(sessionID)).pipe(Effect.flip)
+        // REDSUN: a correction reaches the model framed as the user's rejection (see Permission.CorrectedError).
+        expect(corrected.message).toBe(
+          "The user rejected permission to use this specific tool call with the following feedback: Stay inside this repo.",
+        )
         expect(toSessionError(corrected)).toEqual({
           type: "permission.rejected",
-          message: "Stay inside this repo.",
+          message:
+            "The user rejected permission to use this specific tool call with the following feedback: Stay inside this repo.",
         })
         expect(yield* (yield* Session.Service).cwd(sessionID)).toBeUndefined()
       }).pipe(Effect.provide(correctedLayer))
@@ -348,9 +343,8 @@ describe("CdTool", () => {
       // On a sandboxed workspace Location, a sandbox path matching a host worktree path must still prompt.
       const sandboxAssertions: Permission.AssertInput[] = []
       const memory = makeMemoryDriver()
-      // A sandboxed Location resolves plain paths with the host's path rules (`D:\outside-wt` on Windows), so create
-      // the directory where that resolution lands for the memory driver to find it.
-      const sandboxWorktreePath = AbsolutePath.make(path.resolve("/outside-wt"))
+      // A sandboxed Location resolves plain paths with its own path rules (POSIX for the memory driver), never host node:path.
+      const sandboxWorktreePath = AbsolutePath.make("/outside-wt")
       yield* memory.overrides!.mkdir!(sandboxWorktreePath)
       const wrkID = Workspace.ID.make("wrk_wt_test")
       const sandboxLayer = buildLayer({

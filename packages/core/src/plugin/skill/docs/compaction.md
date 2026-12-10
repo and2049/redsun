@@ -48,7 +48,7 @@ redsun api post /api/session/ses_example/compact --data '{}'
 The `api` command discovers and authenticates with the background service. Its
 response confirms the request was accepted; it does not wait for the summary.
 Follow `session.compaction.*` events to learn when it finishes. See the
-[API reference](https://opencode.ai/docs/api) for the full operation.
+[API reference](https://opencode.ai/docs/build/api) for the full operation.
 
 | Rule       | Behavior                                                            |
 | ---------- | ------------------------------------------------------------------- |

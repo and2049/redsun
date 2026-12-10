@@ -3,16 +3,22 @@ import { Duration, Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import { PersistentPty } from "@opencode/core/persistent-pty"
-import { UnauthorizedError } from "@opencode/protocol/errors"
+import { ForbiddenError, UnauthorizedError } from "@opencode/protocol/errors"
 import { Api } from "../api"
 import { ServerAuth } from "../auth"
 import { ServerInfo } from "../server-info"
 import { ServerPairing } from "../pairing"
+import { RemoteAccess } from "../remote-access"
 
 export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handlers) =>
   Effect.gen(function* () {
     const pairing = yield* ServerPairing.Service
     const auth = yield* ServerAuth.Config
+    const denied = yield* RemoteAccess.make
+    const allowed = Effect.gen(function* () {
+      const message = yield* denied
+      if (message !== undefined) return yield* new ForbiddenError({ message })
+    })
 
     return (
       handlers
@@ -29,7 +35,7 @@ export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handler
             }
           }),
         )
-        .handle("server.pair", () => pairing.issue())
+        .handle("server.pair", () => allowed.pipe(Effect.andThen(pairing.issue())))
         // Only reachable with valid credentials (the authorization middleware), so a pairing token renews itself.
         .handle("server.session", () =>
           Effect.gen(function* () {
@@ -40,7 +46,8 @@ export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handler
         )
         .handle(
           "server.connect",
-          Effect.fn(function* (ctx) {
+          Effect.fnUntraced(function* (ctx) {
+            yield* allowed
             const request = yield* HttpServerRequest.HttpServerRequest
             // Browser navigations ask for HTML; everything else is an API client that wants the token.
             const browser = request.headers.accept?.includes("text/html") === true
@@ -48,7 +55,7 @@ export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handler
             if (token === undefined) {
               if (!browser) return yield* new UnauthorizedError({ message: "Pairing link expired or already used" })
               return HttpServerResponse.text(
-                "This pairing link expired or was already used. Run `opencode pair` to get a new one.",
+                "This pairing link expired or was already used. Run `redsun pair` to get a new one.",
                 { status: 401 },
               )
             }
@@ -58,7 +65,7 @@ export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handler
                 path: "/",
                 httpOnly: true,
                 sameSite: "lax",
-                maxAge: Duration.seconds(ServerAuth.SESSION_TTL_SECONDS),
+                maxAge: Duration.seconds(ServerAuth.SESSION_COOKIE_SECONDS),
               }),
             )
           }),

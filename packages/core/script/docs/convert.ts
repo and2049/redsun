@@ -185,7 +185,13 @@ export const PATCHES: Readonly<Record<string, ReadonlyArray<readonly [RegExp | s
     ],
   ],
   "cli/theme": [["The default theme is `opencode`.", "The default theme is `dusk`."]],
-  policies: [[/^Use `provider\.use` instead of the V1 [\s\S]*?\)\.\n\n/m, ""]],
+  policies: [
+    [/^Use `provider\.use` instead of the V1 [\s\S]*?\)\.\n\n/m, ""],
+    [
+      "The CLI, desktop app and editors on the same machine keep working.",
+      "The CLI and editors on the same machine keep working.",
+    ],
+  ],
   "cli/web": [
     [
       "redsun ships with a web UI that is served from the same server that powers the\nTUI. It's available by default and password-protected.",

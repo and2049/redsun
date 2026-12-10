@@ -226,7 +226,7 @@ await ctx.agent.reload()
 
 #### Reference
 
-Schema: [`Agent.Info`](https://opencode.ai/docs/api#schema-Agent.Info)
+Schema: [`Agent.Info`](https://opencode.ai/docs/build/api#schema-Agent.Info)
 
 ```ts
 interface AgentContext {
@@ -300,7 +300,7 @@ await ctx.provider.transform((editor) => {
 
 #### Reference
 
-Schemas: [`Provider.Info`](https://opencode.ai/docs/api#schema-Provider.Info), [`Model.Info`](https://opencode.ai/docs/api#schema-Model.Info)
+Schemas: [`Provider.Info`](https://opencode.ai/docs/build/api#schema-Provider.Info), [`Model.Info`](https://opencode.ai/docs/build/api#schema-Model.Info)
 
 ```ts
 interface ProviderDomain extends ProviderApi {
@@ -370,7 +370,7 @@ await ctx.model.reload()
 
 #### Reference
 
-Schema: [`Model.Info`](https://opencode.ai/docs/api#schema-Model.Info)
+Schema: [`Model.Info`](https://opencode.ai/docs/build/api#schema-Model.Info)
 
 ```ts
 interface ModelDomain extends ModelApi {
@@ -429,8 +429,8 @@ await ctx.command.reload()
 
 #### Reference
 
-Schemas: [`Command.Info`](https://opencode.ai/docs/api#schema-Command.Info),
-[`Session.Inbox.Delivery`](https://opencode.ai/docs/api#schema-Session.Inbox.Delivery)
+Schemas: [`Command.Info`](https://opencode.ai/docs/build/api#schema-Command.Info),
+[`Session.Inbox.Delivery`](https://opencode.ai/docs/build/api#schema-Session.Inbox.Delivery)
 
 ```ts
 interface CommandContext {
@@ -523,8 +523,8 @@ await ctx.integration.reload()
 
 #### Reference
 
-Schemas: [`Integration.Info`](https://opencode.ai/docs/api#schema-Integration.Info), [`Integration.Method`](https://opencode.ai/docs/api#schema-Integration.Method),
-[`Connection.Info`](https://opencode.ai/docs/api#schema-Connection.Info), [`Form.Answer`](https://opencode.ai/docs/api#schema-Form.Answer)
+Schemas: [`Integration.Info`](https://opencode.ai/docs/build/api#schema-Integration.Info), [`Integration.Method`](https://opencode.ai/docs/build/api#schema-Integration.Method),
+[`Connection.Info`](https://opencode.ai/docs/build/api#schema-Connection.Info), [`Form.Answer`](https://opencode.ai/docs/build/api#schema-Form.Answer)
 
 ```ts
 interface IntegrationContext {
@@ -624,8 +624,8 @@ await ctx.mcp.reload()
 
 #### Reference
 
-Schemas: [`Mcp.Server`](https://opencode.ai/docs/api#schema-Mcp.Server), [`Mcp.LocalConfigEncoded`](https://opencode.ai/docs/api#schema-Mcp.LocalConfigEncoded),
-[`Mcp.RemoteConfigEncoded`](https://opencode.ai/docs/api#schema-Mcp.RemoteConfigEncoded)
+Schemas: [`Mcp.Server`](https://opencode.ai/docs/build/api#schema-Mcp.Server), [`Mcp.LocalConfigEncoded`](https://opencode.ai/docs/build/api#schema-Mcp.LocalConfigEncoded),
+[`Mcp.RemoteConfigEncoded`](https://opencode.ai/docs/build/api#schema-Mcp.RemoteConfigEncoded)
 
 ```ts
 interface MCPContext {
@@ -653,7 +653,7 @@ const plugins = await ctx.plugin.list()
 
 #### Reference
 
-Schemas: [`Plugin.Info`](https://opencode.ai/docs/api#schema-Plugin.Info), [`Plugin.Source`](https://opencode.ai/docs/api#schema-Plugin.Source)
+Schemas: [`Plugin.Info`](https://opencode.ai/docs/build/api#schema-Plugin.Info), [`Plugin.Source`](https://opencode.ai/docs/build/api#schema-Plugin.Source)
 
 ```ts
 interface PluginContext {
@@ -690,8 +690,8 @@ await ctx.reference.reload()
 
 #### Reference
 
-Schemas: [`Reference.Info`](https://opencode.ai/docs/api#schema-Reference.Info), [`Reference.LocalSource`](https://opencode.ai/docs/api#schema-Reference.LocalSource),
-[`Reference.GitSource`](https://opencode.ai/docs/api#schema-Reference.GitSource)
+Schemas: [`Reference.Info`](https://opencode.ai/docs/build/api#schema-Reference.Info), [`Reference.LocalSource`](https://opencode.ai/docs/build/api#schema-Reference.LocalSource),
+[`Reference.GitSource`](https://opencode.ai/docs/build/api#schema-Reference.GitSource)
 
 ```ts
 interface ReferenceContext {
@@ -844,11 +844,27 @@ const entries = await ctx.session.instructions.entry.list({ sessionID })
 await ctx.session.instructions.entry.remove({ sessionID, key: "deploy-target" })
 ```
 
+Ask the user for structured input with `form`. A form belongs to the session you create it in: `list` returns its pending forms, `get` includes the current state, and `reply` or `cancel` settles it once. Answers are checked against the form's fields, and `get`, `reply` and `cancel` only find forms that belong to `sessionID`.
+
+```ts
+const form = await ctx.session.form.create({
+  sessionID,
+  title: "Deploy target",
+  fields: [{ key: "region", type: "string", required: true }],
+})
+const pending = await ctx.session.form.list({ sessionID })
+const detail = await ctx.session.form.get({ sessionID, formID: form.id })
+await ctx.session.form.reply({ sessionID, formID: form.id, answer: { region: "us-east-1" } })
+// Or settle it without an answer:
+// await ctx.session.form.cancel({ sessionID, formID: form.id, message: "No longer needed" })
+```
+
 #### Reference
 
-Schemas: [`Session.Info`](https://opencode.ai/docs/api#schema-Session.Info), [`Model.Ref`](https://opencode.ai/docs/api#schema-Model.Ref),
-[`Session.Inbox.User`](https://opencode.ai/docs/api#schema-Session.Inbox.User), [`Session.Inbox.Synthetic`](https://opencode.ai/docs/api#schema-Session.Inbox.Synthetic),
-[`InstructionEntry.Info`](https://opencode.ai/docs/api#schema-InstructionEntry.Info)
+Schemas: [`Session.Info`](https://opencode.ai/docs/build/api#schema-Session.Info), [`Model.Ref`](https://opencode.ai/docs/build/api#schema-Model.Ref),
+[`Session.Inbox.User`](https://opencode.ai/docs/build/api#schema-Session.Inbox.User), [`Session.Inbox.Synthetic`](https://opencode.ai/docs/build/api#schema-Session.Inbox.Synthetic),
+[`InstructionEntry.Info`](https://opencode.ai/docs/build/api#schema-InstructionEntry.Info), [`Form.Info`](https://opencode.ai/docs/build/api#schema-Form.Info),
+[`Form.Detail`](https://opencode.ai/docs/build/api#schema-Form.Detail)
 
 ```ts
 interface SessionContext {
@@ -856,6 +872,13 @@ interface SessionContext {
   get(input: SessionGetInput, requestOptions?: RequestOptions): Promise<SessionInfo>
   remove(input: SessionRemoveInput, requestOptions?: RequestOptions): Promise<void>
   context(input: SessionContextInput, requestOptions?: RequestOptions): Promise<readonly SessionMessageInfo[]>
+  form: {
+    list(input: SessionFormListInput, requestOptions?: RequestOptions): Promise<readonly FormInfo[]>
+    create(input: SessionFormCreateInput, requestOptions?: RequestOptions): Promise<FormInfo>
+    get(input: SessionFormGetInput, requestOptions?: RequestOptions): Promise<FormDetail>
+    reply(input: SessionFormReplyInput, requestOptions?: RequestOptions): Promise<void>
+    cancel(input: SessionFormCancelInput, requestOptions?: RequestOptions): Promise<void>
+  }
   instructions: {
     entry: {
       list(
@@ -919,7 +942,7 @@ await ctx.skill.reload()
 
 #### Reference
 
-Schema: [`Skill.Info`](https://opencode.ai/docs/api#schema-Skill.Info)
+Schema: [`Skill.Info`](https://opencode.ai/docs/build/api#schema-Skill.Info)
 
 ```ts
 interface SkillContext {
@@ -1082,8 +1105,8 @@ that definition.
 
 #### Reference
 
-Schemas: [`Tool.Content`](https://opencode.ai/docs/api#schema-Tool.Content), [`Tool.TextContent`](https://opencode.ai/docs/api#schema-Tool.TextContent),
-[`Tool.FileContent`](https://opencode.ai/docs/api#schema-Tool.FileContent)
+Schemas: [`Tool.Content`](https://opencode.ai/docs/build/api#schema-Tool.Content), [`Tool.TextContent`](https://opencode.ai/docs/build/api#schema-Tool.TextContent),
+[`Tool.FileContent`](https://opencode.ai/docs/build/api#schema-Tool.FileContent)
 
 ```ts
 interface ToolContext {
@@ -1141,8 +1164,8 @@ it, then rediscovers the project. New repository formats still need discovery su
 
 #### Reference
 
-Schemas: [`Vcs.Info`](https://opencode.ai/docs/api#schema-Vcs.Info), [`Vcs.FileStatus`](https://opencode.ai/docs/api#schema-Vcs.FileStatus),
-[`FileDiff.Info`](https://opencode.ai/docs/api#schema-FileDiff.Info)
+Schemas: [`Vcs.Info`](https://opencode.ai/docs/build/api#schema-Vcs.Info), [`Vcs.FileStatus`](https://opencode.ai/docs/build/api#schema-Vcs.FileStatus),
+[`FileDiff.Info`](https://opencode.ai/docs/build/api#schema-FileDiff.Info)
 
 ```ts
 interface VcsContext {
@@ -1326,7 +1349,7 @@ await ctx.websearch.reload()
 
 #### Reference
 
-Schemas: [`WebSearch.Provider`](https://opencode.ai/docs/api#schema-WebSearch.Provider), [`WebSearch.Result`](https://opencode.ai/docs/api#schema-WebSearch.Result)
+Schemas: [`WebSearch.Provider`](https://opencode.ai/docs/build/api#schema-WebSearch.Provider), [`WebSearch.Result`](https://opencode.ai/docs/build/api#schema-WebSearch.Result)
 
 ```ts
 interface WebSearchContext {
@@ -1361,7 +1384,7 @@ return () => controller.abort()
 
 #### Reference
 
-Schema: [`V2EventEncoded`](https://opencode.ai/docs/api#schema-V2EventEncoded)
+Schema: [`V2EventEncoded`](https://opencode.ai/docs/build/api#schema-V2EventEncoded)
 
 ```ts
 type EventType = Exclude<OpenCodeEvent["type"], "server.connected">
@@ -1784,6 +1807,92 @@ interface PermissionEvaluation {
   readonly source?: { type: "tool"; messageID: string; id: string }
   effect: "allow" | "ask" | "deny"
   message?: string
+}
+```
+
+### Push (experimental)
+
+Send your own phone notifications, and edit or drop any notification before redsun sends it. The `send` hook
+runs once per notification redsun sends, for the plugins of the top-level session's location, and only while
+that location is running. A plugin's own notifications run the hooks of the sending plugin's location instead.
+
+```ts
+await ctx.experimental.push.hook("send", (event) => {
+  if (event.type === "turn" && event.data.outcome === "succeeded") event.skip = true
+  if (event.type === "turn" && event.data.outcome === "failed") event.attention = true
+  event.title = `[work] ${event.title}`
+})
+```
+
+Push hooks follow these rules:
+
+- Only `title`, `body`, `attention`, `data`, and `skip` can be changed; changes to the other fields are ignored. Set
+  `skip` to `true` to not send the notification, or `attention` to `true` to also reach phones that only want
+  notifications that need the person.
+- For a `type` it knows, a phone builds what it shows from `data` and falls back to `title` and `body`, so changing what
+  a known type shows means editing `data`. Replace the object: `event.data = { ...event.data, text: summary }`.
+- The hook runs before pause and notification level checks, so it can run for a notification no phone ends up receiving.
+- A hook that throws drops that notification.
+- A notification cleared while its hook is still running is not sent: its request was answered, its finished turn was
+  viewed or followed by a new prompt, or its session was archived or deleted.
+
+To send a notification, name a session; tapping the notification opens it. Sending the same `id` again, for any
+session, replaces the notification on the phone.
+
+```ts
+await ctx.experimental.push.send({
+  id: "ci-failed-123",
+  sessionID: session.id,
+  body: "3 tests failed on main",
+  attention: true, // also reaches phones whose level is "attention"; defaults to false
+})
+
+await ctx.experimental.push.clear(["ci-failed-123"])
+```
+
+Sending follows these rules:
+
+- redsun fills in the rest: `type` is `"plugin"`, `title` defaults to the session's title, and `data` is empty.
+- An unknown session fails `send`. With no phone registered, nothing happens. Otherwise the notification goes
+  through pause, notification levels and session bells like redsun's own.
+- `send` runs the `send` hooks of your plugin's own location, including yours, and waits for them. They can change
+  the same fields as on redsun's notifications, and a clear while they run does not stop the notification. A hook
+  that throws fails `send`.
+- A `send` hook that calls `send` for every notification loops forever.
+- redsun clears a plugin's notification only when its session is archived or deleted, or when it clears that id
+  for its own reasons, as it does with a session's id on a new prompt. Call `clear` when it no longer applies.
+  `clear` takes any ids, including redsun's own.
+
+#### Reference
+
+```ts
+interface ExperimentalPushContext {
+  hook(name: "send", callback: (event: PushSend) => Promise<void> | void): Promise<Registration>
+  send(notification: PushNotification): Promise<void>
+  clear(ids: ReadonlyArray<string>): Promise<void>
+}
+
+interface PushNotification {
+  readonly id: string
+  readonly sessionID: string
+  readonly title?: string
+  readonly body: string
+  readonly attention?: boolean
+}
+
+interface PushSend {
+  readonly id: string
+  readonly type: "turn" | "form" | "permission" | "plugin"
+  readonly sessionID: string
+  readonly directory: string
+  readonly time: number
+  attention: boolean
+  // What the phone app needs to show and answer the notification. The fields depend on `type`; see `Push.Data` in
+  // `@opencode/schema/push`.
+  data: Push.Data
+  title: string
+  body: string
+  skip: boolean
 }
 ```
 

@@ -17,8 +17,6 @@ export function PromptMetadataRow(props: {
   variant?: string
   /** REDSUN: compose worker readout; `null` means compose is active with no worker set. */
   worker?: WorkerDisplay | null
-  /** The model's selected speed; unset at its standard speed. */
-  speed?: string
   /** What the workspace's limits leave for the model, once it is running low. */
   limit?: { readonly text: string; readonly danger: boolean }
   muted: boolean
@@ -41,7 +39,6 @@ export function PromptMetadataRow(props: {
       provider: props.provider,
       variant: props.variant,
       worker: props.worker,
-      speed: props.speed,
       limit: props.limit?.text,
     })
   })
@@ -97,18 +94,6 @@ export function PromptMetadataRow(props: {
                     attributes={TextAttributes.BOLD}
                   >
                     {variant()}
-                  </text>
-                </>
-              )}
-            </Show>
-            <Show when={layout().speed}>
-              {(speed) => (
-                <>
-                  <text flexShrink={0} fg={fade(theme.text.muted, props.modelAlpha)}>
-                    ·
-                  </text>
-                  <text flexShrink={0} fg={fade(props.muted ? theme.text.muted : theme.text.base, props.modelAlpha)}>
-                    {speed()}
                   </text>
                 </>
               )}
@@ -187,7 +172,6 @@ type Layout = {
   provider?: string
   variant?: string
   worker?: WorkerDisplay | null
-  speed?: string
   limit?: string
 }
 
@@ -199,7 +183,6 @@ function promptMetadataLayout(input: {
   provider: string
   variant?: string
   worker?: WorkerDisplay | null
-  speed?: string
   limit?: string
 }) {
   const agent = input.terminalWidth < 44 ? undefined : input.agent
@@ -209,7 +192,7 @@ function promptMetadataLayout(input: {
   const shortWorker = worker ? { ...worker, provider: worker.provider.split(" / ").at(-1) ?? worker.provider } : worker
   const bareWorker = worker ? { ...worker, provider: "" } : worker
   const limit = input.limit
-  const selection = { variant: input.variant, speed: input.speed, limit }
+  const selection = { variant: input.variant, limit }
   const candidates: Layout[] = [
     { agent, model: input.model, provider, ...selection, worker },
     { agent, model: input.model, provider: shortProvider, ...selection, worker: shortWorker },
@@ -220,7 +203,7 @@ function promptMetadataLayout(input: {
   if (fit) return fit
 
   const prefix = agent ? `${agent} · ` : ""
-  const suffix = `${input.variant ? ` · ${input.variant}` : ""}${input.speed ? ` · ${input.speed}` : ""}${limit ? `  ${limit}` : ""}`
+  const suffix = `${input.variant ? ` · ${input.variant}` : ""}${limit ? `  ${limit}` : ""}`
   return {
     agent,
     model: Locale.truncateWidth(
@@ -248,7 +231,6 @@ function text(input: Layout) {
     ...(input.model ? [...(input.agent ? ["·"] : []), input.model] : []),
     ...(input.provider ? [input.provider] : []),
     ...(input.variant ? ["·", input.variant] : []),
-    ...(input.speed ? ["·", input.speed] : []),
     ...worker,
     ...(input.limit ? [` ${input.limit}`] : []),
   ].join(" ")

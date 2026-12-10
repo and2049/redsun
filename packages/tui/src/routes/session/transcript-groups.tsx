@@ -64,13 +64,15 @@ export function SessionReasoningGroupView(props: {
   )
 }
 
+export type ToolRef = { messageID: string; part: SessionMessageAssistantTool }
+
 export function SessionGroupView(props: {
   refs: PartRef[]
   pending: PartRef[]
   completed: boolean
   message: (messageID: string) => SessionMessageInfo | undefined
-  tool: (part: SessionMessageAssistantTool, images?: boolean) => JSX.Element
-  images: (parts: SessionMessageAssistantTool[]) => JSX.Element
+  tool: (tool: ToolRef, images?: boolean) => JSX.Element
+  images: (tools: ToolRef[]) => JSX.Element
 }) {
   const theme = useTheme()
   const ctx = use()
@@ -78,24 +80,24 @@ export function SessionGroupView(props: {
   const [expanded, setExpanded] = createSignal(false)
   const [hover, setHover] = createSignal(false)
   const parts = (refs: PartRef[]) =>
-    refs.flatMap((ref) => {
+    refs.flatMap((ref): ToolRef[] => {
       const message = props.message(ref.messageID)
       if (message?.type !== "assistant") return []
       const part = resolvePart(message, ref.partID)
       if (part?.type !== "tool") return []
-      return [part]
+      return [{ messageID: ref.messageID, part }]
     })
   const grouped = createMemo(() => parts(props.refs))
   const pending = createMemo(() => parts(props.pending))
   const completed = createMemo(
-    () => props.completed || (grouped().length > 0 && grouped().every((part) => part.time.completed !== undefined)),
+    () => props.completed || (grouped().length > 0 && grouped().every((tool) => tool.part.time.completed !== undefined)),
   )
-  const label = createMemo(() => explorationSummary(grouped().map((part) => toolDisplay(part.name))))
+  const label = createMemo(() => explorationSummary(grouped().map((tool) => toolDisplay(tool.part.name))))
   return (
     <Show when={grouped().length > 0 || pending().length > 0}>
       <Show
         when={ctx.groupExploration()}
-        fallback={<For each={[...grouped(), ...pending()]}>{(part) => props.tool(part)}</For>}
+        fallback={<For each={[...grouped(), ...pending()]}>{(tool) => props.tool(tool)}</For>}
       >
         <Show when={grouped().length > 0}>
           <InlineToolRow
@@ -117,10 +119,10 @@ export function SessionGroupView(props: {
           </InlineToolRow>
         </Show>
         <Show when={expanded() && grouped().length > 0}>
-          <For each={grouped()}>{(part) => props.tool(part, false)}</For>
+          <For each={grouped()}>{(tool) => props.tool(tool, false)}</For>
         </Show>
         {props.images(grouped())}
-        <For each={pending()}>{(part) => props.tool(part)}</For>
+        <For each={pending()}>{(tool) => props.tool(tool)}</For>
       </Show>
     </Show>
   )

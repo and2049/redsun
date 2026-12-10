@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
-import { LLMClient, LLMEvent, LanguageModel, type LLMRequest } from "@opencode/ai/effect"
-import { OpenAIChat } from "@opencode/ai/protocols"
+import { TestAI } from "@opencode/ai/testing"
+import { StreamEvent, LanguageModel, type LLMRequest } from "@opencode/ai/effect"
+import { ChatCompletions } from "@opencode/ai/apis"
 import { Agent } from "@opencode/core/agent"
 import { Instructions } from "@opencode/core/instructions/index"
 import { Config } from "@opencode/core/config"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { llmClient } from "@opencode/core/effect/app-node-platform"
+import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Bus } from "@opencode/core/bus"
 import { Location } from "@opencode/core/location"
@@ -37,7 +38,7 @@ let requests: LLMRequest[] = []
 const model = LanguageModel.make({
   id: "summary-model",
   provider: "test",
-  route: OpenAIChat.route,
+  api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
 })
 const cost = [
   {
@@ -49,12 +50,12 @@ const cost = [
     },
   },
 ]
-const client = Layer.mock(LLMClient.Service)({
+const client = TestAI.layer({
   stream: (request: LLMRequest) => {
     requests.push(request)
     return Stream.make(
-      LLMEvent.textDelta({ id: "summary", text: "## Objective\n- llm summary" }),
-      LLMEvent.finish({ reason: { normalized: "stop" } }),
+      StreamEvent.textDelta({ id: "summary", text: "## Objective\n- llm summary" }),
+      StreamEvent.finish({ reason: "stop" }),
     )
   },
   generate: () => Effect.die("unused"),
@@ -81,7 +82,7 @@ const harness = (compaction: Record<string, unknown>) => {
       ]),
       [
         Bus.node.replace(Bus.configured({ persist: true })),
-        llmClient.replace(client),
+        aiClient.replace(client),
         Config.node.replace(config),
         // Upstream's compaction node resolves the compaction agent's model, which needs a Location.
         Location.node.replace(tempLocationLayer),
@@ -94,7 +95,7 @@ const harness = (compaction: Record<string, unknown>) => {
 const hybrid = harness({ strategy: "hybrid", keep: { tokens: 0 } })
 const algorithmic = harness({ strategy: "algorithmic", keep: { tokens: 0 } })
 
-// Settings reach the service through ConfigCompactionPlugin's transform in production;
+// Settings reach the service through the compaction config observer's transform in production;
 // these tests drive the same configure seam directly.
 const configured = (settings: Partial<SessionCompaction.Settings>) =>
   Effect.gen(function* () {

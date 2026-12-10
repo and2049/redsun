@@ -548,6 +548,9 @@ export interface UI {
   readonly dimensions: () => { readonly width: number; readonly height: number }
 }
 
+/** Inline math's TeX, without delimiters, as one row of text; undefined shows the TeX as typed. */
+export type InlineMathRenderer = (tex: string) => string | undefined
+
 export interface Context {
   readonly i18n: I18n
   readonly options: Readonly<Record<string, any>>
@@ -563,6 +566,11 @@ export interface Context {
   readonly vim: Vim
   readonly markdown: {
     registerCodeBlockRenderer(language: string, render: MarkdownCodeBlockRenderer): () => void
+    /**
+     * Draws inline math, `$…$` and `\(…\)`, in rendered Markdown; `$$…$$` and `\[…\]` reach the `math`
+     * code-block renderer. The last plugin to register wins. The returned function unregisters it.
+     */
+    registerInlineMathRenderer(render: InlineMathRenderer): () => void
   }
   readonly keymap: Keymap
   readonly storage: Storage

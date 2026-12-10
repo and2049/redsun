@@ -22,7 +22,6 @@ async function frame(worker?: WorkerDisplay | null) {
               model="Sonnet"
               provider="Anthropic"
               variant="high"
-              speed="fast"
               worker={worker}
               muted={false}
               highlight={RGBA.fromInts(255, 255, 255)}
@@ -45,11 +44,11 @@ async function frame(worker?: WorkerDisplay | null) {
 }
 
 test("shows the model's speed without a compose worker readout", async () => {
-  expect(await frame()).toContain("Sonnet Anthropic · high · fast")
+  expect(await frame()).toContain("Sonnet Anthropic · high")
 })
 
 test("keeps the speed with the session model, ahead of the worker readout", async () => {
   expect(await frame({ model: "Haiku", provider: "Anthropic" })).toContain(
-    "Sonnet Anthropic · high · fast · Haiku Anthropic",
+    "Sonnet Anthropic · high · Haiku Anthropic",
   )
 })

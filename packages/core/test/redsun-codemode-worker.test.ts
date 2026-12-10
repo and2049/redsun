@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test"
 import { Agent } from "@opencode/core/agent"
 import { CodeModeAgents } from "@opencode/core/codemode/agents"
+import { CodeModeRepl } from "@opencode/core/codemode/repl"
 import { Config } from "@opencode/core/config"
 import { Flag } from "@opencode/core/flag"
 import { Form } from "@opencode/core/form"
+import { Job } from "@opencode/core/job"
 import { KV } from "@opencode/core/kv"
 import { Model } from "@opencode/core/model"
 import { Permission } from "@opencode/core/permission"
@@ -11,7 +13,7 @@ import { RedsunWorkerModel } from "@opencode/core/plugin/redsun/worker-model"
 import { Session } from "@opencode/core/session"
 import { Skill } from "@opencode/core/skill"
 import { CodeModeAgentsPlugin } from "@opencode/core/tool/plugin/codemode-agents"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Ref } from "effect"
 import { host } from "./plugin/host"
 
 const ref = Model.Ref.parse
@@ -31,7 +33,17 @@ const run = (input: { stored?: string; agentModel?: Model.Ref; agent?: string; m
   const kv = new Map<string, unknown>()
   if (input.stored !== undefined) kv.set(RedsunWorkerModel.key(parentID), { model: input.stored })
   const services = Layer.mergeAll(
-    CodeModeAgents.layer,
+    Layer.effect(
+      CodeModeAgents.Service,
+      Effect.map(Ref.make<CodeModeAgents.Implementation | undefined>(undefined), (current) =>
+        CodeModeAgents.Service.of({
+          register: (implementation) => Ref.set(current, implementation),
+          current: Ref.get(current),
+        }),
+      ),
+    ),
+    Layer.succeed(Job.Service, {} as unknown as Job.Interface),
+    Layer.succeed(CodeModeRepl.Service, {} as unknown as CodeModeRepl.Interface),
     Config.testLayer(),
     Layer.succeed(Flag.Service, { enabled: () => Effect.succeed(true) } as unknown as Flag.Interface),
     Layer.succeed(Agent.Service, {
@@ -86,9 +98,9 @@ const run = (input: { stored?: string; agentModel?: Model.Ref; agent?: string; m
       const registry = yield* CodeModeAgents.Service
       const adapter = yield* registry.current
       if (adapter === undefined) throw new Error("Code Mode agent adapter was not registered")
-      yield* adapter.agent({ prompt: "Do the task", agent: input.agent ?? "worker", model: input.model }, {
+      yield* adapter.agent.start({ prompt: "Do the task", agent: input.agent ?? "worker", model: input.model }, {
         sessionID: parentID,
-      } as Parameters<CodeModeAgents.Implementation["agent"]>[1])
+      } as Parameters<CodeModeAgents.Implementation["agent"]["start"]>[1])
       return { created, reads }
     }).pipe(Effect.provide(services), Effect.scoped),
   )

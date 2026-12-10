@@ -1,7 +1,8 @@
 import { Money } from "@opencode/schema/money"
 import { Agent } from "@opencode/schema/agent"
 import { Session } from "@opencode/core/session"
-import { OpenAIResponses } from "@opencode/ai/protocols/openai-responses"
+import { LanguageModel } from "@opencode/ai/effect"
+import { openai } from "@opencode/ai/providers/openai"
 import { afterEach, beforeEach, describe, expect } from "bun:test"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { Document, Event as ConfigEvent, Info as ConfigInfo } from "@opencode/schema/config"
@@ -301,7 +302,10 @@ describe("OpenAIPlugin", () => {
           expires: Date.now() + 60_000,
         }),
       })
-      yield* addPlugin()
+      // The hardcoded eligibility rules, not the bundled catalog's subscription list, decide these fictional models.
+      yield* addPlugin().pipe(
+        Effect.provideService(ModelsDev.Service, subscriptionCatalog({ current: { "openai-codex": [] } })),
+      )
       const limit = (id: string) =>
         models.get(Provider.ID.openai, Model.ID.make(id)).pipe(Effect.map((model) => model?.limit))
       const astra = { context: 400_000, input: 272_000, output: 128_000 }
@@ -546,18 +550,18 @@ describe("OpenAIPlugin", () => {
       })
       const sessionID = Session.ID.make("ses_websocket_hooks")
       const agentID = Agent.ID.make("build")
-      const route = OpenAIResponses.route.with({
-        id: "deployment-responses",
-        provider: Provider.ID.azure,
-      })
+      const api = openai().model("gpt-5.5").api
       const prepare = (preference?: Provider.Transport) =>
         Effect.gen(function* () {
-          const model = SessionRunnerModel.resolved(route.model({ id: "gpt-5.5" }), {
-            capabilities: { tools: true, input: ["text"], output: ["text"] },
-            cost: [],
-            limit: { context: 200_000, output: 32_000 },
-            transport: preference,
-          })
+          const model = SessionRunnerModel.resolved(
+            LanguageModel.make({ id: "gpt-5.5", provider: Provider.ID.azure, api }),
+            {
+              capabilities: { tools: true, input: ["text"], output: ["text"] },
+              cost: [],
+              limit: { context: 200_000, output: 32_000 },
+              transport: preference,
+            },
+          )
           const requests = yield* SessionModelRequest.Service
           return yield* requests.primary({
             session: Session.Info.make({

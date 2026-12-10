@@ -19,6 +19,7 @@ import { EffectFlock } from "@opencode/util/effect-flock"
 import { Heap } from "./heap"
 import { CpuProfile } from "./cpu-profile"
 import { ShutdownDeadline } from "./shutdown-deadline"
+import { ProgramResumeToken } from "./program-resume-token"
 
 // Keep requests to the local service off any proxy. Bun reads lowercase `no_proxy` alone whenever it is set, so both
 // spellings get the same merged list.
@@ -32,6 +33,11 @@ const noProxy = [
 
 process.env.NO_PROXY = noProxy
 process.env.no_proxy = noProxy
+
+// REDSUN: the TUI that reports its resume command reads the token before it is removed.
+ProgramResumeToken.capture()
+// The pane's OSC 7577 program resume token must not reach any child: the service, shells or session environments.
+delete process.env.OSC7577_TOKEN
 
 ensurePluginRuntime()
 
@@ -97,6 +103,7 @@ const Handlers = Runtime.handlers(Commands, {
     add: () => import("./commands/handlers/machine/add"),
     list: () => import("./commands/handlers/machine/list"),
     remove: () => import("./commands/handlers/machine/remove"),
+    update: () => import("./commands/handlers/machine/update"),
   },
   pair: () => import("./commands/handlers/pair"),
   reload: () => import("./commands/handlers/reload"),
