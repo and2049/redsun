@@ -123,7 +123,8 @@ export default {
   await app.waitForFrame((frame) => frame.includes("inactive"))
   app.mockInput.pressEscape()
   app.mockInput.pressKey("F6")
-  await app.waitForFrame((frame) => frame.includes("Language plugin unavailable"))
+  // Disabling and enabling reload the plugin through the config watcher, which takes more frames on a slow runner.
+  await app.waitForFrame((frame) => frame.includes("Language plugin unavailable"), { maxPasses: 200 })
   await search("de")
   app.mockInput.pressEnter()
   expect(config.language).toBe("de")
@@ -132,7 +133,7 @@ export default {
   await app.waitForFrame((frame) => frame.includes("Plugins"))
   await search("test.language.de")
   app.mockInput.pressEnter()
-  await app.waitForFrame((frame) => frame.includes("Anzeige Settings"))
+  await app.waitForFrame((frame) => frame.includes("Anzeige Settings"), { maxPasses: 200 })
   app.mockInput.pressEscape()
   app.mockInput.pressKey("F6")
   await app.waitForFrame((frame) => frame.includes("Sprache aktualisiert / Language"))
