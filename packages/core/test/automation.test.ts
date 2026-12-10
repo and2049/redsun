@@ -1622,9 +1622,14 @@ describe("Automation", () => {
       expect(yield* automations.get(automation.id)).toMatchObject({ status: "active", runCount: 0 })
 
       yield* TestClock.adjust("20 seconds")
-      yield* Effect.repeat(Effect.yieldNow, { times: 5 })
+      // The recovered loop claims the lease, runs and commits through real database writes; interrupt only once the
+      // outcome is stored.
+      const finished = yield* automations.get(automation.id).pipe(
+        Effect.tap(() => Effect.yieldNow),
+        Effect.repeat({ until: (row) => row.status === "done", times: 100 }),
+      )
       yield* Fiber.interrupt(runner)
-      expect(yield* automations.get(automation.id)).toMatchObject({ status: "done", runCount: 1 })
+      expect(finished).toMatchObject({ status: "done", runCount: 1 })
     }),
   )
 
