@@ -20,14 +20,18 @@ export function parse(text: string): Usage.Data {
   for (const line of text.split(/\r?\n/)) {
     const match = line
       .trim()
-      .match(/^Current (session|week(?: \(all models\))?):\s*(\d+(?:\.\d+)?)% used(?:\s*[·•]\s*resets\s+(.+))?$/i)
+      .match(/^Current (session|week(?: \(all models\))?):\s*(\d+(?:\.\d+)?)% used((?:\s*[·•]\s*[^·•]+)*)$/i)
     if (!match) continue
     const weekly = match[1]!.toLowerCase().startsWith("week")
+    const reset = match[3]!
+      .split(/[·•]/)
+      .map((segment) => segment.trim().match(/^resets\s+(.+)$/i)?.[1])
+      .find((value) => value !== undefined)
     windows.push({
       id: weekly ? "weekly" : "five-hour",
       label: weekly ? "Weekly" : "5-hour",
       usedPercent: Number(match[2]),
-      ...(match[3] ? { reset: match[3] } : {}),
+      ...(reset ? { reset } : {}),
     })
   }
   return {

@@ -32,6 +32,20 @@ describe("ClaudeUsageReport", () => {
     })
   })
 
+  test("skips the elapsed-window segment Claude Code 2.1.341 inserts before the reset", () => {
+    const text = [
+      "Current session: 10% used · 1h 25m of 5h · resets Dec 11 at 6:30pm (America/Indianapolis)",
+      "Current week (all models): 27% used · day 3 of 7 · resets Dec 16 at 9am (America/Indianapolis)",
+      "Current week (Fable): 41% used · resets Dec 16 at 9am (America/Indianapolis)",
+    ].join("\n")
+    expect(ClaudeUsageReport.parse(text)).toEqual({
+      windows: [
+        { id: "five-hour", label: "5-hour", usedPercent: 10, reset: "Dec 11 at 6:30pm (America/Indianapolis)" },
+        { id: "weekly", label: "Weekly", usedPercent: 27, reset: "Dec 16 at 9am (America/Indianapolis)" },
+      ],
+    })
+  })
+
   test("reports unrecognized output as unavailable instead of inventing quotas", () => {
     const data = ClaudeUsageReport.parse("I can't see your usage data.")
     expect(data.windows).toEqual([])
