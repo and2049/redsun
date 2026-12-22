@@ -292,14 +292,14 @@ Ordinary settings let the nearest configuration win. Policies reverse that: stat
 from broader configuration are evaluated later, so they override narrower ones. Managed
 configuration and the connected Console always outrank user and project files.
 
-| Authority   | Source                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| 1 (highest) | macOS managed preferences (`/Library/Managed Preferences/ai.opencode.managed.plist`)                         |
-| 2           | System `redsun.json(c)` (`/Library/Application Support/opencode`, `/etc/opencode`, `%ProgramData%\opencode`) |
-| 3           | Connected OpenCode Console workspace                                                                         |
-| 4           | Global `~/.config/redsun/redsun.json(c)`                                                                     |
-| 5           | Direct `redsun.json(c)`; outer directories beat inner ones                                                   |
-| 6 (lowest)  | `.redsun/redsun.json(c)`; outer directories beat inner ones                                                  |
+| Authority   | Source                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 (highest) | MDM / Group Policy: macOS managed preferences (`/Library/Managed Preferences/ai.opencode.managed.plist`) or the Windows registry (`HKLM\SOFTWARE\Policies\opencode`) |
+| 2           | System `redsun.json(c)` (`/Library/Application Support/opencode`, `/etc/opencode`, `%ProgramData%\opencode`)                                                         |
+| 3           | Connected OpenCode Console workspace                                                                                                                                 |
+| 4           | Global `~/.config/redsun/redsun.json(c)`                                                                                                                             |
+| 5           | Direct `redsun.json(c)`; outer directories beat inner ones                                                                                                           |
+| 6 (lowest)  | `.redsun/redsun.json(c)`; outer directories beat inner ones                                                                                                          |
 
 A repository cannot re-enable a provider you deny globally:
 

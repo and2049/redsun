@@ -8,7 +8,7 @@ import {
   type ContentPart,
   type Message,
   type SystemPart,
-} from "@opencode/ai"
+} from "@opencode/ai/effect"
 import { Document, type Entry } from "@opencode/schema/config"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"

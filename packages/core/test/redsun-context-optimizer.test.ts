@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { Message, ToolCallPart, ToolResultPart } from "@opencode/ai"
+import { Message, ToolCallPart, ToolResultPart } from "@opencode/ai/effect"
 import { Document, Info as ConfigInfo } from "@opencode/schema/config"
 import { Config } from "@opencode/core/config"
 import {

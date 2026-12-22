@@ -63,10 +63,9 @@ describe("delegated Code Mode tools", () => {
       expect(binding.definitions.map((tool) => tool.name).sort()).toEqual(
         [...builtins, "glob", "grep", "webfetch", "execute"].sort(),
       )
-      expect(binding.codeMode?.summary).toMatchObject({
-        total: 1,
-        namespaces: [{ name: "custom", tools: ["custom.read"] }],
-      })
+      expect((binding.codeMode?.summary as { blocks: unknown[] }).blocks).toMatchObject([
+        { _tag: "namespace", path: ["custom"] },
+      ])
       for (const name of builtins)
         expect(
           yield* Effect.promise(() =>

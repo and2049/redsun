@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import type { SessionMessageInfo } from "@opencode/client"
-import { useRenderer, useTerminalDimensions } from "@opentui/solid"
+import { useRenderer } from "@opentui/solid"
+import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { useData } from "../../context/data"
 import { useClient } from "../../context/client"

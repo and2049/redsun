@@ -7,6 +7,10 @@ const roots = ["../cli/src", "../tui/src"].map((dir) => path.resolve(import.meta
 const allowed = [
   /OpenCode Console/,
   /OpenCode Go\b/,
+  // `plan` is a Go tier name: Go, Go Plus or Go Teams.
+  /OpenCode \$\{plan\}/,
+  // Upstream's desktop app, named where a plugin ships a GUI bundle only it loads.
+  /no longer supported by OpenCode Desktop/,
   /Connecting to OpenCode\.\.\./,
   /provider === "opencode"\) return "OpenCode"/,
 ]

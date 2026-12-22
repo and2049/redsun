@@ -40,7 +40,7 @@ const docs = fs
   .filter((name) => name.endsWith(".md"))
   .map((name) => ({ name, text: fs.readFileSync(path.join(DOCS, name), "utf8") }))
 
-const IDENTITY = /\b(?:You are|powered by)\s+(?:opencode|OpenCode)\b/
+const IDENTITY = /\b(?:You are|powered by|running in)\s+(?:opencode|OpenCode)\b/
 // `metadata.opencode/autoinvoke` is a skill frontmatter key, not a directory.
 const UPSTREAM_PATH = /opencode\.jsonc?|(?<![\w-])\.opencode\/|~\/\.config\/opencode|\.local\/share\/opencode/
 const UPSTREAM_REPO = /github\.com\/anomalyco\/opencode/
@@ -139,12 +139,18 @@ describe("model-facing branding", () => {
     },
   )
 
+  // Names a reader has to pick in another vendor's console (Microsoft Entra's platform, Google's OAuth client type).
+  const VENDOR_LABELS =
+    /\*\*Mobile and desktop\s+applications\*\*|\*\*Desktop app\*\*|isn't secret in a desktop\s+app\b/g
+
   // convert.ts drops V1 guidance and features redsun does not ship; a hit here means an
   // upstream resync brought one back under a heading or wording no rule covers yet.
   test.each(docs.map((item) => [item.name, item.text] as const))(
     "docs/%s describes only what redsun ships",
     (_name, text) => {
-      expect(offending(text, /\bV1\b|[Dd]esktop|redsun mini|`mini`|@opencode\/sdk/)).toEqual([])
+      expect(offending(text.replace(VENDOR_LABELS, ""), /\bV1\b|[Dd]esktop|redsun mini|`mini`|@opencode\/sdk/)).toEqual(
+        [],
+      )
     },
   )
 

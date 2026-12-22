@@ -1,5 +1,5 @@
 import type { SessionInfo } from "@opencode/client"
-import { useTerminalDimensions } from "@opentui/solid"
+import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import { batch, createMemo, createSignal } from "solid-js"
 import { useConfig } from "../../config"
 import { useDialog } from "../../ui/dialog"

@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import type { LanguageModelV3StreamPart } from "@ai-sdk/provider"
-import { LanguageModel } from "@opencode/ai"
+import { languageModel } from "../../ai/test/lib/model"
 import { ChatCompletions } from "@opencode/ai/apis"
 import { Agent } from "@opencode/schema/agent"
 import { Money } from "@opencode/schema/money"
@@ -22,7 +22,7 @@ import { AbsolutePath } from "@opencode/core/schema"
 import { SessionModelRequest } from "@opencode/core/session/model-request"
 import { SessionModelTransport } from "@opencode/core/session/model-transport"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { DateTime, Effect } from "effect"
+import { Context, DateTime, Effect } from "effect"
 import { testEffect } from "./lib/effect"
 import { PluginTestLayer } from "./plugin/fixture"
 
@@ -216,7 +216,7 @@ describe("ACP runtime plugin through the real host", () => {
       expect(info?.name).toBe("Fake-acp")
 
       const transport = SessionModelTransport.Service.of({
-        bind: () => ({ execute: () => Effect.die("unused") }),
+        context: () => Context.empty(),
         close: () => Effect.void,
         closeAll: Effect.void,
       })
@@ -226,7 +226,7 @@ describe("ACP runtime plugin through the real host", () => {
           session,
           agent: Agent.ID.make("build"),
           model: SessionRunnerModel.resolved(
-            LanguageModel.make({
+            languageModel({
               id: "default",
               provider: "fake",
               api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),

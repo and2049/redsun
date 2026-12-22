@@ -13,8 +13,8 @@ import type {
 import path from "node:path"
 import type { LanguageModelV3Usage } from "@ai-sdk/provider"
 import type { Entry as ConfigEntry } from "@opencode/schema/config"
-import { Cause, Effect, Exit, Option } from "effect"
-import { Usage } from "@opencode/ai"
+import { Cause, Effect, Exit, Option, Schema } from "effect"
+import { Usage } from "@opencode/ai/effect"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
 import { Agent } from "./agent.js"
@@ -55,14 +55,20 @@ export const correctionFeedback = (error: unknown): string | undefined => {
   return undefined
 }
 
-/** Code Mode's catalog summary as a delegated runtime consumes it. */
+const decodeCatalog = Schema.decodeUnknownOption(CodeModeCatalog.Catalog)
+
+/** Code Mode's catalog as a delegated runtime consumes it. */
 export const codeMode = (inventory: CodeModeCatalog.Inventory): DelegatedCodeMode => {
-  const summary = CodeModeCatalog.summarize(inventory)
+  const catalog = CodeModeCatalog.build(inventory)
   return {
-    summary,
-    render: () => CodeModeInstructions.render(summary),
+    summary: catalog,
+    render: () => CodeModeInstructions.render(catalog),
+    // A runtime may hold a catalog an earlier build stored; one that no longer decodes is restated whole.
     update: (previous) =>
-      CodeModeInstructions.update(previous as CodeModeCatalog.Summary, summary, CodeModeCatalog.lookup(inventory)),
+      Option.match(decodeCatalog(previous), {
+        onNone: () => CodeModeInstructions.render(catalog),
+        onSome: (stored) => CodeModeInstructions.update(stored, catalog),
+      }),
   }
 }
 

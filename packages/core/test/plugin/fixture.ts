@@ -8,6 +8,7 @@ import { Command } from "@opencode/core/command"
 import { Config } from "@opencode/core/config"
 import { Credential } from "@opencode/core/credential"
 import { Database } from "@opencode/core/database/database"
+import { aiHttpClient } from "@opencode/core/effect/app-node-platform"
 import { Environment } from "@opencode/core/environment/index"
 import { FileAccess } from "@opencode/core/file-access"
 import { Flag } from "@opencode/core/flag"
@@ -34,12 +35,14 @@ import { ModelsDev } from "@opencode/core/models-dev"
 import { Npm } from "@opencode/util/npm"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
+import { ProviderRefresh } from "@opencode/core/plugin/provider/refresh"
 import { Provider } from "@opencode/core/provider"
 import { PushList } from "@opencode/core/push/list"
 import { PushSender } from "@opencode/core/push/sender"
 import { Session } from "@opencode/core/session"
 import { SessionStore } from "@opencode/core/session/store"
 import { SessionInbox } from "@opencode/core/session/inbox"
+import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { SharedCache } from "@opencode/core/shared-cache"
 import { InstructionEntry } from "@opencode/core/session/instruction-entry"
 import { PersistentPty } from "@opencode/core/persistent-pty"
@@ -80,8 +83,10 @@ const generateLayer = Layer.succeed(
   Generate.Service,
   Generate.Service.of({
     text: () => Effect.succeed(""),
+    speech: () => Effect.die("unused"),
     image: () => Effect.die("unused"),
     decisions: () => Effect.die("unused"),
+    transcription: () => Effect.die("unused"),
     video: {
       start: () => Effect.die("unused"),
       status: () => Effect.die("unused"),
@@ -138,7 +143,9 @@ export const makePluginTestLayer = (
       Form.node,
       Generate.node,
       LayerNodePlatform.httpClient,
+      aiHttpClient,
       Plugin.node,
+      ProviderRefresh.node,
       Agent.node,
       Artifact.node,
       AISDK.node,
@@ -161,6 +168,7 @@ export const makePluginTestLayer = (
       SessionInbox.node,
       Session.node,
       SessionStore.node,
+      SessionRunnerModel.node,
       SharedCache.node,
       InstructionEntry.node,
       PersistentPty.node,

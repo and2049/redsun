@@ -1,5 +1,5 @@
 import { hostname } from "node:os"
-import { Duration, Effect } from "effect"
+import { Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import { PersistentPty } from "@opencode/core/persistent-pty"
@@ -20,56 +20,49 @@ export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handler
       if (message !== undefined) return yield* new ForbiddenError({ message })
     })
 
-    return (
-      handlers
-        .handle("server.info", () =>
-          Effect.gen(function* () {
-            const info = yield* ServerInfo.Service
-            return {
-              version: info.app.version ?? "unknown",
-              pid: process.pid ?? 0,
-              hostname: hostname() || undefined,
-              urls: info.urls(),
-              paths: info.paths,
-              capabilities: { persistentPty: PersistentPty.available },
-            }
-          }),
-        )
-        .handle("server.pair", () => allowed.pipe(Effect.andThen(pairing.issue())))
-        // Only reachable with valid credentials (the authorization middleware), so a pairing token renews itself.
-        .handle("server.session", () =>
-          Effect.gen(function* () {
-            const token = ServerAuth.issueSession(auth)
-            if (token === undefined) return yield* new UnauthorizedError({ message: "This server has no password" })
-            return { token }
-          }),
-        )
-        .handle(
-          "server.connect",
-          Effect.fnUntraced(function* (ctx) {
-            yield* allowed
-            const request = yield* HttpServerRequest.HttpServerRequest
-            // Browser navigations ask for HTML; everything else is an API client that wants the token.
-            const browser = request.headers.accept?.includes("text/html") === true
-            const token = (yield* pairing.consume(ctx.params.code)) ? ServerAuth.issueSession(auth) : undefined
-            if (token === undefined) {
-              if (!browser) return yield* new UnauthorizedError({ message: "Pairing link expired or already used" })
-              return HttpServerResponse.text(
-                "This pairing link expired or was already used. Run `redsun pair` to get a new one.",
-                { status: 401 },
-              )
-            }
-            if (!browser) return { token }
-            return HttpServerResponse.redirect("/").pipe(
-              HttpServerResponse.setCookieUnsafe(ServerAuth.sessionCookieName(request.headers.host), token, {
-                path: "/",
-                httpOnly: true,
-                sameSite: "lax",
-                maxAge: Duration.seconds(ServerAuth.SESSION_COOKIE_SECONDS),
-              }),
+    return handlers
+      .handle("server.info", () =>
+        Effect.gen(function* () {
+          const info = yield* ServerInfo.Service
+          return {
+            version: info.app.version ?? "unknown",
+            pid: process.pid ?? 0,
+            hostname: hostname() || undefined,
+            urls: info.urls(),
+            paths: info.paths,
+            capabilities: { persistentPty: PersistentPty.available },
+          }
+        }),
+      )
+      .handle("server.pair", () => allowed.pipe(Effect.andThen(pairing.issue())))
+      // Only reachable with valid credentials (the authorization middleware), so a pairing token renews itself.
+      .handle("server.session", () =>
+        Effect.gen(function* () {
+          const token = ServerAuth.issueSession(auth)
+          if (token === undefined) return yield* new UnauthorizedError({ message: "This server has no password" })
+          return { token }
+        }),
+      )
+      .handle(
+        "server.connect",
+        Effect.fnUntraced(function* (ctx) {
+          yield* allowed
+          const request = yield* HttpServerRequest.HttpServerRequest
+          // Browser navigations ask for HTML: redirect to the web app with the pairing code in the URL fragment
+          // without consuming the code or setting any cookie. Rune Web redeems it via GET /auth/connect/:code with
+          // Accept: application/json and stores the token explicitly.
+          const browser = request.headers.accept?.includes("text/html") === true
+          if (browser) {
+            return HttpServerResponse.redirect(`/#pair=${encodeURIComponent(ctx.params.code)}`).pipe(
+              HttpServerResponse.setHeader("cache-control", "no-store"),
             )
-          }),
-        )
-    )
+          }
+          const token = (yield* pairing.consume(ctx.params.code)) ? ServerAuth.issueSession(auth) : undefined
+          if (token === undefined) {
+            return yield* new UnauthorizedError({ message: "Pairing link expired or already used" })
+          }
+          return { token }
+        }),
+      )
   }),
 )

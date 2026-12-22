@@ -219,6 +219,18 @@ The database normally lives at:
 > **Warning:** Do not delete or edit service files or the database while troubleshooting. Use the service commands to manage the
 > daemon, and make a backup before inspecting persistent data with external tools.
 
+## Illegal instruction at startup
+
+If `redsun` exits right away with `Illegal instruction` or `SIGILL`, the CPU is probably missing instructions that redsun needs. Check it against the
+[system requirements](https://opencode.ai/docs#system-requirements):
+
+- Linux: `grep -o -w -E 'sse4_2|popcnt|avx|avx2' /proc/cpuinfo | sort -u`
+- macOS: `sysctl hw.optional.sse4_2 hw.optional.avx1_0 hw.optional.avx2_0`
+
+On a CPU without AVX, every crash report includes `CPU lacks AVX support`, whatever caused the crash. If the CPU meets
+the requirements, or redsun crashes later instead of at startup, [report an issue](#report-an-issue) with the full
+crash output, including the `bun.report` link.
+
 ## Report an issue
 
 Include the following when reporting a reproducible problem:

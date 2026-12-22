@@ -9,6 +9,8 @@ export const EXCLUDED = [
   /^index$/,
   /(^|\/)migrate-v1$/,
   /^build\/sdk(\/|$)/,
+  // The standalone `@opencode/ai` model library and its Rust crate; redsun publishes neither.
+  /^build\/ai(\/|$)/,
   // Desktop GUI plugins; redsun ships no desktop app.
   /^build\/plugins\/gui(\/|$)/,
   /^enterprise$/,
@@ -73,6 +75,15 @@ export function cards(text: string) {
     )
 }
 
+/** A tabbed code sample becomes one labelled command per tab. */
+export function codeTabs(text: string) {
+  return text.replace(/^[ \t]*<CodeTabs\b[\s\S]*?tabs=\{\[([\s\S]*?)\]\}\s*\/>/gm, (_, tabs: string) =>
+    Array.from(tabs.matchAll(/\{\s*label:\s*"([^"]*)",\s*code:\s*"((?:[^"\\]|\\.)*)"\s*\}/g))
+      .map((tab) => `- ${tab[1]}: \`${tab[2].replace(/\\(.)/g, "$1")}\``)
+      .join("\n"),
+  )
+}
+
 export function resolve(route: string, from: string, pages: ReadonlySet<string>) {
   const id = route.replace(/^\/|\/$/g, "")
   const target = [`${id}/index`, id].find((candidate) => pages.has(candidate))
@@ -115,7 +126,7 @@ export function brand(text: string) {
 // branded text, and a rule that no longer matches fails the sync instead of letting the
 // upstream text through.
 export const SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  troubleshooting: ["In the desktop app"],
+  troubleshooting: ["In the desktop app", "Export logs", "Capture a performance trace"],
   plugins: ["Desktop"],
   "build/plugins/server": ["Support V1"],
   "cli/commands": ["mini"],
@@ -127,7 +138,7 @@ export const SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
 }
 
 export const PATCHES: Readonly<Record<string, ReadonlyArray<readonly [RegExp | string, string]>>> = {
-  "build/plugins/rpc": [[/^A \[GUI plugin\]\(.*?\n\nRead `ctx\.client` where you call it[^\n]*\nrejects\.\n\n/ms, ""]],
+  "build/plugins/rpc": [[/^A \[GUI plugin\]\(.*?\n```\n\n(?=### Subscribe)/ms, ""]],
   agents: [
     [" in new V2 agent configuration.", " in agent configuration."],
     [/^V1 frontmatter fields are deprecated\..*\n\n/m, ""],
@@ -151,20 +162,25 @@ export const PATCHES: Readonly<Record<string, ReadonlyArray<readonly [RegExp | s
   ],
   "build/index": [
     ["Build on top of it to create", "Build on top of redsun to create"],
-    [/,\n\[clients\]\(client\/effect\.md\), and \[embedded apps\]\([^)]*\)\./, " and\n[clients](client/effect.md)."],
+    [
+      /,\n\[clients\]\(client\/effect\.md\), \[embedded apps\]\([^)]*\), and\n\[model calls\]\([^)]*\)\./,
+      " and\n[clients](client/effect.md).",
+    ],
     ["used by the TUI and desktop app,", "used by the TUI,"],
     [/^- \[Embed it\].*\n?/m, ""],
+    [/^- \[Call models directly\].*\n?/m, ""],
   ],
   "build/plugins/index": [
     [/^Migrating an existing OpenCode (V)?1 plugin\?.*\n\n/m, ""],
-    [/^    "\.\/gui-experimental": "\.\/dist\/gui-experimental\.cjs",\n/m, ""],
+    [/^    "\.\/gui-experimental": "\.\/gui\/plugin\.toml",\n/m, ""],
+    ['"files": ["src", "gui"],', '"files": ["src"],'],
     [/^- \*\*GUI\*\* \(`\.\/gui-experimental`\).*\n.*\n/m, ""],
     [
-      /^- One entry loads every part\. The TUI loads the TUI parts of the plugins its server loads, and redsun Desktop loads\n  the GUI parts of the plugins in your global `redsun\.json\(c\)`\./m,
+      /^- One entry loads every part\. The TUI loads the TUI parts of the plugins its server loads, and redsun Desktop loads\n  the GUI parts of plugins in your global or active local project `redsun\.json\(c\)`, asking for confirmation first\./m,
       "- One entry loads every part. The TUI loads the TUI parts of the plugins its server loads.",
     ],
-    [/, and `gui-experimental\.cjs` \(or `\.js`\)/, ""],
-    [/^- Build the GUI bundle before you publish.*\n.*\n/m, ""],
+    [/, and `plugin\.toml` for the GUI part/, ""],
+    [/^- Include the GUI folder through `files`\..*\n/m, ""],
     [/^- \[GUI\]\(.*redsun Desktop\.\n/m, ""],
   ],
   "cli/commands": [
@@ -196,6 +212,12 @@ export const PATCHES: Readonly<Record<string, ReadonlyArray<readonly [RegExp | s
     [
       "redsun ships with a web UI that is served from the same server that powers the\nTUI. It's available by default and password-protected.",
       "redsun does not ship a web UI. The server that powers the TUI is password\nprotected, and browser or remote clients connect to it over HTTP.",
+    ],
+  ],
+  troubleshooting: [
+    [
+      "If `opencode` exits right away with `Illegal instruction` or `SIGILL`, or the desktop app reports\n`Server process terminated by SIGILL`, the CPU",
+      "If `redsun` exits right away with `Illegal instruction` or `SIGILL`, the CPU",
     ],
   ],
   permissions: [[/^> \*\*Warning:\*\* V1 uses different field and action names\.[^\n]*\n(?:>[^\n]*\n)*\n/m, ""]],
@@ -236,7 +258,9 @@ export function patch(text: string, patches: ReadonlyArray<readonly [RegExp | st
 export function convert(input: { readonly id: string; readonly text: string; readonly pages: ReadonlySet<string> }) {
   const { title, body } = frontmatter(input.text)
   const prose = segments(body)
-    .map((segment) => (segment.code ? segment.text : links(cards(callouts(segment.text)), input.id, input.pages)))
+    .map((segment) =>
+      segment.code ? segment.text : links(codeTabs(cards(callouts(segment.text))), input.id, input.pages),
+    )
     .join("\n")
   const heading = title ? `# ${title}\n\n` : ""
   const branded = brand(`${heading}${prose.trim()}\n`)

@@ -134,13 +134,37 @@ it.live("reports a manual shell run as running until its command exits", () =>
         Effect.timeout("10 seconds"),
       )
     expect(finished).toMatchObject({ lastOutcome: "fired", lastOutput: expect.stringContaining("slow-done") })
+
+    // A command past the automation's timeout is stopped and fails the run; the next run still goes ahead.
+    const limited = yield* automations.create({
+      name: "limited",
+      sessionID: session.id,
+      trigger,
+      action: { type: "shell", command: "sleep 30; echo late" },
+      timeout: "1 second",
+    })
+    expect(limited.timeout).toBe("1 second")
+    yield* automations.runNow(limited.id)
+    const stopped = yield* automations
+      .get(limited.id)
+      .pipe(
+        Effect.repeat({ until: (row) => row.running === undefined, schedule: Schedule.spaced("20 millis") }),
+        Effect.timeout("10 seconds"),
+      )
+    expect(stopped).toMatchObject({
+      status: "active",
+      runCount: 1,
+      lastOutcome: "failed",
+      lastOutput: "Timed out after 1 second",
+    })
+    expect(yield* automations.runNow(limited.id)).toMatchObject({ runCount: 2, running: true })
   }),
 )
 
 it.live("pauses a command whose session becomes confined to a workspace environment", () =>
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
-    yield* Effect.promise(() => Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ automations: true })))
+    yield* Effect.promise(() => Bun.write(path.join(directory, "redsun.json"), JSON.stringify({ automations: true })))
     const sessions = yield* Session.Service
     const session = yield* sessions.create({
       location: { directory },

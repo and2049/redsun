@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { TestAI } from "@opencode/ai/testing"
-import { StreamEvent, LanguageModel, type LLMRequest } from "@opencode/ai/effect"
+import { StreamEvent, type LLMRequest } from "@opencode/ai/effect"
+import { languageModel } from "../../ai/test/lib/model"
 import { ChatCompletions } from "@opencode/ai/apis"
 import { Agent } from "@opencode/core/agent"
 import { Instructions } from "@opencode/core/instructions/index"
@@ -35,7 +36,7 @@ const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Info)
 const decodeConfig = Schema.decodeUnknownSync(ConfigInfo)
 
 let requests: LLMRequest[] = []
-const model = LanguageModel.make({
+const model = languageModel({
   id: "summary-model",
   provider: "test",
   api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),

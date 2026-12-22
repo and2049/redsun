@@ -26,6 +26,7 @@ import { Worktree } from "@opencode/core/worktree"
 import { Session } from "@opencode/core/session"
 import { SessionMessagePin } from "@opencode/core/session/message-pin"
 import { Instance } from "@opencode/core/instance/service"
+import { SessionAsset } from "@opencode/core/session/asset"
 import { SessionTransfer } from "@opencode/core/session/transfer"
 import { InstructionEntry } from "@opencode/core/session/instruction-entry"
 import { ShellSelect } from "@opencode/core/shell/select"
@@ -106,6 +107,7 @@ const applicationServiceNodes = [
   Instance.node,
   ModelsDev.node,
   SessionTransfer.node,
+  SessionAsset.node,
   InstructionEntry.node,
   SdkPlugins.node,
   PluginUpdate.node,

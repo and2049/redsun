@@ -14,11 +14,7 @@ export const NAVIGATION_TINT = 0.2
 export const context = createContext<{
   /** Content width: terminal width minus vertical tabs, sidebar, and padding. */
   width: number
-  /**
-   * Shared reactive terminal size. Transcript-row components must read this
-   * instead of calling useTerminalDimensions(), which registers one renderer
-   * resize listener per mounted component and grows with transcript length.
-   */
+  /** Shared reactive terminal size for transcript rows. */
   terminal: { width: number; height: number }
   sessionID: string
   thinkingMode: () => ThinkingMode
@@ -38,6 +34,8 @@ export const context = createContext<{
     /** Set while Find is open with a query. */
     pattern: () => RegExp | undefined
     current: () => FindMatch | undefined
+    /** How many matches a message has, for a compaction that folds them away. */
+    matches?: (messageID: string) => number
     /** A rendered part reports how many matches it shows for the pattern. */
     counted: (part: FindPart, pattern: RegExp, count: number) => void
     /** A part reports the screen row of the current match, so a pending seek can reach it. */

@@ -1,6 +1,6 @@
 import { describe, expect } from "bun:test"
 import type { LanguageModelV3CallOptions } from "@ai-sdk/provider"
-import { LanguageModel } from "@opencode/ai"
+import { languageModel } from "../../ai/test/lib/model"
 import { ChatCompletions } from "@opencode/ai/apis"
 import type { DelegatedRuntime as Runtime, DelegatedTurn } from "@opencode/plugin/effect/delegate"
 import { Agent } from "@opencode/schema/agent"
@@ -25,7 +25,7 @@ import { SessionModelRequest } from "@opencode/core/session/model-request"
 import { SessionModelTransport } from "@opencode/core/session/model-transport"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { QuestionTool } from "@opencode/core/tool/plugin/question"
-import { DateTime, Deferred, Effect, Scope } from "effect"
+import { Context, DateTime, Deferred, Effect, Scope } from "effect"
 import { testEffect } from "./lib/effect"
 import { PluginTestLayer } from "./plugin/fixture"
 import { registerToolPlugin } from "./lib/tool"
@@ -51,7 +51,7 @@ const session = (parentID?: string) =>
 
 const resolved = (provider: string) =>
   SessionRunnerModel.resolved(
-    LanguageModel.make({
+    languageModel({
       id: "model-1",
       provider,
       api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
@@ -64,7 +64,7 @@ const resolved = (provider: string) =>
   )
 
 const transport = SessionModelTransport.Service.of({
-  bind: () => ({ execute: () => Effect.die("unused WebSocket execution") }),
+  context: () => Context.empty(),
   close: () => Effect.void,
   closeAll: Effect.void,
 })
