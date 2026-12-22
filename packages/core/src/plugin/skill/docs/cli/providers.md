@@ -116,7 +116,8 @@ redsun auth list
 redsun auth switch anthropic work
 ```
 
-Remove a saved account with `auth logout`. Both commands open pickers when their arguments are omitted.
+Remove a saved account with `auth logout`. Both commands open pickers when their arguments are omitted. Without an
+interactive terminal, pass both the integration and the account's label or credential ID.
 
 ```bash
 redsun auth logout anthropic work

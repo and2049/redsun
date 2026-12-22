@@ -25,6 +25,7 @@ export async function start(options: Options) {
     },
   })
   const session = query({ prompt, options })
+  const aliases = options.toolAliases ?? {}
   let turn: Turn | undefined
   let initialized = false
   let ended = false
@@ -118,13 +119,16 @@ export async function start(options: Options) {
         })
         continue
       }
-      emit(message)
       if (message.type === "assistant" && message.parent_tool_use_id === null) {
         for (const part of message.message.content) {
+          if (part.type !== "tool_use") continue
+          // Claude Code resolves aliases for hooks and MCP, but the assistant message keeps the model's spelling.
+          if (Object.hasOwn(aliases, part.name)) part.name = aliases[part.name]
           // Calls to tools we did not offer get Claude Code's own error, and the turn continues without OpenCode.
-          if (part.type === "tool_use" && ToolNames.original(part.name, tools)) calledTools = true
+          if (ToolNames.original(part.name, tools)) calledTools = true
         }
       }
+      emit(message)
       const replyEnded =
         message.type === "stream_event" && message.parent_tool_use_id === null && message.event.type === "message_stop"
       if (calledTools && replyEnded) return "tools"
@@ -158,6 +162,7 @@ export async function start(options: Options) {
     interrupt,
     stop,
     setModel: (model: string) => session.setModel(model),
+    contextWindow: () => ClaudeProbe.contextWindow(session),
     setEffort: (effort: Options["effort"]) => session.applyFlagSettings({ effortLevel: effort ?? null }),
     setAttribution: (attribution: RedsunAttribution.ClaudeSettings) => session.applyFlagSettings({ attribution }),
   }

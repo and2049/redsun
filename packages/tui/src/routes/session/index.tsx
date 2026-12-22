@@ -47,6 +47,7 @@ import {
   canonicalToolName,
   executeCalls,
   executeCallSummary,
+  fitExecuteCallSummary,
   finiteNumber,
   primitiveInputSummary,
   toolDisplayContent,
@@ -55,11 +56,12 @@ import {
 } from "../../util/tool-display"
 import { DialogExecute } from "./dialog-execute"
 import { RetryProvider } from "../../component/retry-provider"
-import { useRenderer, useTerminalDimensions, type JSX } from "@opentui/solid"
+import { useRenderer, type JSX } from "@opentui/solid"
+import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import { useClient } from "../../context/client"
 import { useEditorContext } from "../../context/editor"
 import { useDialog } from "../../ui/dialog"
-import { clickedLink } from "../../ui/link"
+import { clickedLink, plainClick } from "../../ui/link"
 import { DialogSelect } from "../../ui/dialog-select"
 import { DialogSessionRename } from "../../component/dialog-session-rename"
 import { DialogImagePreview } from "../../component/dialog-image-preview"
@@ -260,8 +262,8 @@ export function Session() {
   const promptVisible = createMemo(() => !session()?.parentID && !disabled())
 
   const renderer = useRenderer()
-  // Registered before useTerminalDimensions, so off-screen rows unmount before anything reads the new size.
-  renderer.on("resize", windowTranscript)
+  // Prepended so off-screen rows unmount before the shared terminal dimensions, and anything reading them, update.
+  renderer.prependListener("resize", windowTranscript)
   onCleanup(() => renderer.off("resize", windowTranscript))
   const dimensions = useTerminalDimensions()
   const thinkingMode = createMemo<ThinkingMode>(() => config.session?.thinking ?? "hide")
@@ -282,10 +284,21 @@ export function Session() {
   })
   const editor = useEditorContext()
   const [rowsSynced, setRowsSynced] = createSignal(false)
+  let pendingWindow: { oldest?: string; first?: SessionRow; start: number; end?: number } | undefined
   const rows = createSessionRows(
     () => route.sessionID,
     (id) => {
       if (id === sessionID) setRowsSynced(true)
+    },
+    (delta) => {
+      const window = pendingWindow
+      if (!window || messages()[0]?.id === window.oldest) return
+      pendingWindow = undefined
+      const index = window.first ? rows.indexOf(window.first) : -1
+      const shift = index >= 0 ? index - window.start : delta
+      if (shift <= 0) return
+      setHiddenRows(window.start + shift)
+      if (window.end !== undefined) setVisibleRowsEnd(window.end + shift)
     },
   )
   const boundaries = createMemo(() => messageBoundaryIDs(rows, messages()))
@@ -1125,7 +1138,24 @@ export function Session() {
       group: "Session",
       slash: { name: "timeline" },
       run: () => {
-        dialog.replace(() => <DialogTimeline sessionID={route.sessionID} onMove={jumpToMessage} />)
+        const id = route.sessionID
+        dialog.replace(() => (
+          <DialogTimeline
+            sessionID={id}
+            onMove={jumpToMessage}
+            beforePublish={() => {
+              if (route.sessionID !== id) return
+              pinAbove()
+              if (hiddenRows() === undefined) return
+              const start = hidden()
+              const window = { oldest: messages()[0]?.id, first: rows[start], start, end: visibleRowsEnd() }
+              pendingWindow = window
+              queueMicrotask(() => {
+                if (pendingWindow === window) pendingWindow = undefined
+              })
+            }}
+          />
+        ))
       },
     },
     {
@@ -1616,6 +1646,7 @@ export function Session() {
         find: {
           pattern: findActivePattern,
           current: findCurrent,
+          matches: (messageID) => findList().filter((match) => match.messageID === messageID).length,
           counted: (part, pattern, count) => {
             const key = `${part.messageID}:${part.partID}`
             const shown = findShown[key]
@@ -1943,6 +1974,7 @@ export function TurnTokenUsage(props: {
         message.tokens.cache.write
       if (total === 0) return []
       const newTokens = total - message.tokens.cache.read
+      const cacheHit = SessionTurn.cacheHitPercent(message.tokens)
       const currentCache = { read: message.tokens.cache.read, model: message.model }
       const reuseDrop = cacheReuseDrop(previousCache, currentCache)
       previousCache = currentCache
@@ -1952,6 +1984,7 @@ export function TurnTokenUsage(props: {
           tools: verbose() ? message.content.filter((part) => part.type === "tool") : [],
           newTokens,
           cached: message.tokens.cache.read,
+          cacheHit: cacheHit === undefined ? "—" : `${cacheHit}%`,
           total,
           reuseDrop,
         },
@@ -1962,6 +1995,7 @@ export function TurnTokenUsage(props: {
     step: Math.max("Step".length, ...steps().map((item) => item.finish.length)),
     newTokens: Math.max("New".length, ...steps().map((item) => item.newTokens.toLocaleString().length)),
     cached: Math.max("Cached".length, ...steps().map((item) => item.cached.toLocaleString().length)),
+    cacheHit: Math.max("Hit".length, ...steps().map((item) => item.cacheHit.length)),
     total: Math.max("Total".length, ...steps().map((item) => item.total.toLocaleString().length)),
   }))
   const headings = () => [
@@ -2031,6 +2065,8 @@ export function TurnTokenUsage(props: {
               {"  "}
               {heading(2)}
               {"  "}
+              {"Hit".padStart(columns().cacheHit)}
+              {"  "}
               {heading(3)}
             </text>
           </box>
@@ -2044,6 +2080,8 @@ export function TurnTokenUsage(props: {
                   </span>
                   {"  "}
                   {item.cached.toLocaleString().padStart(widths()[2])}
+                  {"  "}
+                  {item.cacheHit.padStart(columns().cacheHit)}
                   {"  "}
                   {item.total.toLocaleString().padStart(widths()[3])}
                 </text>
@@ -2102,6 +2140,8 @@ function turnTokenToolSummary(tool: SessionMessageAssistantTool) {
 
 function BackgroundToolHint(props: { messages: SessionMessageInfo[] }) {
   const theme = useTheme()
+  const renderer = useRenderer()
+  const keymap = Keymap.use()
   const shortcut = Keymap.useShortcut("session.background")
   const running = createMemo(() => {
     if (!shortcut()) return
@@ -2110,7 +2150,9 @@ function BackgroundToolHint(props: { messages: SessionMessageInfo[] }) {
     )
     const part = current?.content.find((part): part is SessionMessageAssistantTool => {
       if (part.type !== "tool" || part.state.status !== "running") return false
-      return canonicalToolName(part.name) === "shell"
+      const name = canonicalToolName(part.name)
+      // Only a script running as a job can move to the background.
+      return name === "shell" || (name === "execute" && part.state.metadata.background === true)
     })
     if (!current || !part) return
     return { key: `${current.id}:${part.id}`, started: part.time.ran ?? part.time.created }
@@ -2124,7 +2166,17 @@ function BackgroundToolHint(props: { messages: SessionMessageInfo[] }) {
     <Show when={visible() && shortcut()}>
       {(value) => (
         <box marginTop={1} paddingLeft={TRANSCRIPT_GUTTER} flexShrink={0}>
-          <text fg={theme.text.muted}>
+          <text
+            alignSelf="flex-start"
+            fg={theme.text.muted}
+            onMouseUp={(event) => {
+              if (event.button !== 0 || !plainClick(renderer, event)) return
+              const anchor = renderer.getSelection()?.anchor
+              if (!anchor || anchor.x !== event.x || anchor.y !== event.y) return
+              event.stopPropagation()
+              keymap.dispatch("session.background")
+            }}
+          >
             Press <span style={{ fg: theme.text.base }}>{value()}</span> to move running work to the background
           </text>
         </box>
@@ -2402,6 +2454,7 @@ function CompactionMessage(props: { message: Extract<SessionMessageInfo, { type:
   )
 }
 
+// Links, math and Find paint the markdown they mount with, so they mount again when a summary opens.
 function CompactionQueued() {
   const { t } = useLanguage()
   const theme = useTheme()
@@ -2698,26 +2751,15 @@ function QueuedPromptDock(props: { prompts: { id: string; text: string }[]; onOp
   )
 }
 
-export function freeLimitReset(delay: number | undefined, base: number) {
-  if (delay === undefined || !Number.isFinite(delay) || delay < 0 || delay > 7 * 86_400_000 || !Number.isFinite(base))
-    return
-  const at = base + delay
-  if (Number.isNaN(new Date(at).getTime())) return
-  const now = Date.now()
-  return new Date(at).toDateString() === new Date(now).toDateString() && at - now < 86_400_000
-    ? Locale.time(at)
-    : Locale.datetime(at)
-}
-
-/** The free allowance of the `opencode` provider ran out for today; the OpenCode Go upsell is not adopted. */
-export function FreeLimitNotice(props: { message: Pick<SessionMessageAssistant, "error" | "time"> }) {
+/**
+ * The free allowance of the `opencode` provider ran out for today; the OpenCode Go upsell is not adopted.
+ * OpenCode Console jitters a free-tier refusal's retry-after on purpose, so it is not a reset time to show.
+ */
+export function FreeLimitNotice() {
   const theme = useTheme()
-  const reset = createMemo(() =>
-    freeLimitReset(props.message.error?.retryAfterMs, props.message.time.completed ?? props.message.time.created),
-  )
   return (
     <box paddingLeft={TRANSCRIPT_GUTTER} flexDirection="column">
-      <text fg={theme.text.muted}>You've used today's free messages.{reset() ? ` They reset at ${reset()}.` : ""}</text>
+      <text fg={theme.text.muted}>You've used today's free messages.</text>
       <text fg={theme.text.muted}>
         Switch model → <span style={{ fg: theme.text.base }}>/models</span>
       </text>
@@ -3548,6 +3590,11 @@ function WebSearch(props: ToolProps) {
   )
 }
 
+const subagentMoney = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+})
+
 function Subagent(props: ToolProps) {
   const { t } = useLanguage()
   const { navigate } = useRoute()
@@ -3567,6 +3614,13 @@ function Subagent(props: ToolProps) {
     return props.part.state.status === "running" || Boolean(id && data.session.status(id) === "running")
   })
 
+  const cost = createMemo(() => {
+    const id = sessionID()
+    if (!id) return 0
+    return data.session.cost(id)
+  })
+  const costLabel = createMemo(() => (cost() > 0 ? subagentMoney.format(cost()) : undefined))
+
   return (
     <InlineTool
       icon={isRunning() ? "│" : continuation() ? "↳" : props.part.state.status === "completed" ? "✓" : "│"}
@@ -3580,7 +3634,7 @@ function Subagent(props: ToolProps) {
         if (id) navigate({ type: "session", sessionID: id })
       }}
     >
-      {`${continuation() ? "Continue subagent" : `${Locale.titlecase(stringValue(props.input.agent) ?? stringValue(props.input.subagent_type) ?? "General")} Subagent`} — ${description() ?? "Subagent"}${model() ? ` · ${model()}` : ""}`}
+      {`${continuation() ? "Continue subagent" : `${Locale.titlecase(stringValue(props.input.agent) ?? stringValue(props.input.subagent_type) ?? "General")} Subagent`} — ${description() ?? "Subagent"}${model() ? ` · ${model()}` : ""}${costLabel() ? ` · ${costLabel()}` : ""}`}
     </InlineTool>
   )
 }
@@ -3599,6 +3653,36 @@ export function subagentModelLabel(
 }
 
 export { executeCallSummary }
+
+export function ExecuteCallSummaryRow(props: { call: ExecuteCall; expanded?: boolean; color?: RGBA }) {
+  let measured: number | undefined
+  const [width, setWidth] = createSignal<number>()
+  const hasUrl = () =>
+    Object.values(props.call.input ?? {}).some((value) => typeof value === "string" && /^\s*https?:\/\//i.test(value))
+  const summary = () => {
+    if (props.expanded) return props.call.tool
+    if (!hasUrl()) return executeCallSummary(props.call)
+    const limit = width() ?? measured
+    return limit === undefined ? executeCallSummary(props.call) : fitExecuteCallSummary(props.call, limit)
+  }
+
+  return (
+    <box
+      flexDirection="row"
+      onSizeChange={function () {
+        measured = Math.max(0, this.width - INLINE_TOOL_ICON_WIDTH)
+        if (hasUrl() || width() !== undefined) setWidth(measured)
+      }}
+    >
+      <box width={INLINE_TOOL_ICON_WIDTH} flexShrink={0}>
+        <text fg={props.color}>{props.call.status === "error" ? "✗" : "›"}</text>
+      </box>
+      <text flexGrow={1} wrapMode="none" truncate fg={props.color}>
+        {summary()}
+      </text>
+    </box>
+  )
+}
 
 function ExecuteCallView(props: { call: Accessor<ExecuteCall> }) {
   const theme = useTheme()
@@ -3624,14 +3708,7 @@ function ExecuteCallView(props: { call: Accessor<ExecuteCall> }) {
         setExpanded((value) => !value)
       }}
     >
-      <box flexDirection="row">
-        <box width={INLINE_TOOL_ICON_WIDTH} flexShrink={0}>
-          <text fg={color()}>{props.call().status === "error" ? "✗" : "›"}</text>
-        </box>
-        <text flexGrow={1} wrapMode="none" truncate fg={color()}>
-          {expanded() ? props.call().tool : executeCallSummary(props.call())}
-        </text>
-      </box>
+      <ExecuteCallSummaryRow call={props.call()} expanded={expanded()} color={color()} />
       <Show when={expanded()}>
         <box paddingLeft={1} border={["left"]} borderColor={expandedColor()}>
           <For each={input()}>

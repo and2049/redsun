@@ -28,7 +28,7 @@ Each part is an export of the package. Every part's SDK comes from the one `@ope
     "./tui": "./src/tui.tsx",
     "./rpc": "./src/rpc.ts"
   },
-  "files": ["src", "dist"],
+  "files": ["src"],
   "dependencies": {
     "@opencode/plugin": "latest"
   }
@@ -43,8 +43,8 @@ Each part is an export of the package. Every part's SDK comes from the one `@ope
   [RPC](rpc.md).
 
 The plugin's `id` comes from its server part's `Plugin.define`. A package with a GUI part and no server part takes its
-package name (or a local directory's name) as its `id`. A TUI part declares its own `id`; a GUI part declares none and
-takes the plugin's.
+package name (or a local directory's name) as its `id`. A TUI part declares its own `id`, and a GUI part declares one
+in its `plugin.toml`.
 
 ## Load
 

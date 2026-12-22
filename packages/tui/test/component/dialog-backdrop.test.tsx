@@ -4,7 +4,9 @@ import { createSignal, Show } from "solid-js"
 import { ConfigProvider, resolve } from "../../src/config"
 import { ThemeProvider, useTheme } from "../../src/context/theme"
 import { translate } from "../fixture/languages"
-import { Dialog } from "../../src/ui/dialog"
+import { Keymap } from "../../src/context/keymap"
+import { Dialog, DialogProvider } from "../../src/ui/dialog"
+import { ToastProvider } from "../../src/ui/toast"
 import { emptyThemeSource } from "../fixture/fixture"
 import { TestTuiContexts } from "../fixture/tui-environment"
 
@@ -25,11 +27,17 @@ for (const placement of ["default", "bottom"] as const) {
                     <text fg="#ffffff">{approval}(Shift+Tab)</text>
                     <text fg="#ffffff">{cache}</text>
                   </box>
-                  <Show when={open()}>
-                    <Dialog placement={placement} onClose={() => setOpen(false)}>
-                      <text fg="#ffffff">Menu</text>
-                    </Dialog>
-                  </Show>
+                  <Keymap.Provider>
+                    <ToastProvider>
+                      <DialogProvider>
+                        <Show when={open()}>
+                          <Dialog placement={placement} onClose={() => setOpen(false)}>
+                            <text fg="#ffffff">Menu</text>
+                          </Dialog>
+                        </Show>
+                      </DialogProvider>
+                    </ToastProvider>
+                  </Keymap.Provider>
                 </box>
               </ThemeProvider>
             </ConfigProvider>
@@ -87,11 +95,17 @@ test("the backdrop leaves the terminal's own background undimmed", async () => {
         <box backgroundColor="#202020">
           <text fg="#ffffff">raised</text>
         </box>
-        <Show when={open()}>
-          <Dialog onClose={() => setOpen(false)}>
-            <text fg="#ffffff">Menu</text>
-          </Dialog>
-        </Show>
+        <Keymap.Provider>
+          <ToastProvider>
+            <DialogProvider>
+              <Show when={open()}>
+                <Dialog onClose={() => setOpen(false)}>
+                  <text fg="#ffffff">Menu</text>
+                </Dialog>
+              </Show>
+            </DialogProvider>
+          </ToastProvider>
+        </Keymap.Provider>
       </box>
     )
   }

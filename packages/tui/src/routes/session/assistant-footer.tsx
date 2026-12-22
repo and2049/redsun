@@ -95,7 +95,7 @@ export function AssistantFooter(props: { message: SessionMessageAssistant }) {
           }
         >
           <Match when={props.message.error?.type === "provider.free-limit"}>
-            <FreeLimitNotice message={props.message} />
+            <FreeLimitNotice />
           </Match>
           <Match when={limitNotice()}>{(notice) => <UsageLimitNotice notice={notice()} />}</Match>
         </Switch>

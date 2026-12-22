@@ -723,8 +723,21 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (state.pending) save()
         })
 
+      createEffect(() => {
+        if (client.connection.status() !== "connected") return
+        for (const id of sessionStore.pinned) {
+          if (data.session.get(id) || data.session.missing(id)) continue
+          void data.session.sync(id).catch(() => undefined)
+        }
+      })
+
       const slots = createMemo(() =>
-        sessionStore.pinned.filter((id) => data.session.get(id)?.parentID === undefined).slice(0, 9),
+        sessionStore.pinned
+          .filter((id) => {
+            const session = data.session.get(id)
+            return session && !session.parentID && session.time.archived === undefined
+          })
+          .slice(0, 9),
       )
 
       function prune(sessionID: string) {

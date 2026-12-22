@@ -1,4 +1,5 @@
-import { useRenderer, useTerminalDimensions } from "@opentui/solid"
+import { useRenderer } from "@opentui/solid"
+import { useTerminalDimensions } from "../util/terminal-dimensions"
 import {
   batch,
   children,
@@ -14,7 +15,15 @@ import {
 } from "solid-js"
 import { Keymap } from "../context/keymap"
 import { ThemeContextProvider, useTheme, useThemes } from "../context/theme"
-import { InputRenderable, MouseButton, Renderable, RGBA, TextAttributes, type OptimizedBuffer } from "@opentui/core"
+import {
+  BoxRenderable,
+  InputRenderable,
+  MouseButton,
+  Renderable,
+  RGBA,
+  TextAttributes,
+  type OptimizedBuffer,
+} from "@opentui/core"
 import { createStore } from "solid-js/store"
 import { useToast } from "./toast"
 import { useClipboard } from "../context/clipboard"
@@ -72,14 +81,21 @@ export function dialogWidth(size: DialogSize) {
   return 60
 }
 
+export function dialogTopGap(height: number, centered = false) {
+  return centered ? 0 : height / 4
+}
+
 export function Dialog(
   props: ParentProps<{
     size?: DialogSize
     centered?: boolean
     placement?: DialogPlacement
+    /** Raise the dialog when its content does not fit below the usual top gap, so none of it is cut. */
+    fit?: boolean
     onClose: () => void
   }>,
 ) {
+  const dialog = useDialog()
   const dimensions = useTerminalDimensions()
   const theme = useTheme().surface("dialog")
   const themes = useThemes()
@@ -106,6 +122,30 @@ export function Dialog(
     renderer.addPostProcessFn(dim)
     onCleanup(() => renderer.removePostProcessFn(dim))
   })
+  const [contentHeight, setContentHeight] = createSignal(0)
+  let content: BoxRenderable | undefined
+  // The content's height does not depend on the gap, so measuring it settles in one frame. The box's last row is
+  // its own bottom padding, which the usual gap already cuts on short terminals; only the rows above it have to fit.
+  // A tightly spaced dialog has no padding rows, so nothing is left over.
+  const trailing = () => (dialog.tight ? 0 : 1)
+  const topGap = () => {
+    const base = dialogTopGap(dimensions().height, props.centered)
+    if (!props.fit) return base
+    return Math.max(0, Math.min(base, dimensions().height - (contentHeight() - trailing())))
+  }
+  const measure = () => {
+    if (!content || content.isDestroyed) return setContentHeight(0)
+    setContentHeight(content.height)
+    // Once there is no gap left to give, drop the dialog's own vertical spacing before any row is cut. It stays
+    // tight until the terminal resizes, so the layout cannot flip back and forth.
+    if (props.fit && content.height > dimensions().height) dialog.setTight(true)
+  }
+  createEffect(() => {
+    dimensions()
+    props.fit
+    dialog.setTight(false)
+    queueMicrotask(measure)
+  })
 
   let dismiss = false
   return (
@@ -127,12 +167,16 @@ export function Dialog(
         justifyContent={bottom() ? "flex-end" : props.centered ? "center" : undefined}
         position="absolute"
         zIndex={3000}
-        paddingTop={bottom() || props.centered ? 0 : dimensions().height / 4}
+        paddingTop={bottom() ? 0 : topGap()}
         left={0}
         top={0}
       >
         <box
-          ref={(box) => (inner = box)}
+          ref={(value: BoxRenderable) => {
+            inner = value
+            content = value
+          }}
+          onSizeChange={measure}
           onMouseUp={(e: { stopPropagation(): void }) => {
             // A selection release must bubble up to the copy-on-select handler in
             // DialogProvider; the backdrop's dismiss flag keeps it from closing the dialog.
@@ -147,7 +191,7 @@ export function Dialog(
           borderColor={bottom() ? theme.border.base : undefined}
           backgroundColor={theme.background.base}
         >
-          <box backgroundColor={bottom() ? theme.background.raised.high : undefined} paddingTop={1}>
+          <box backgroundColor={bottom() ? theme.background.raised.high : undefined} paddingTop={dialog.tight ? 0 : 1}>
             {props.children}
           </box>
         </box>
@@ -221,22 +265,25 @@ export function DialogLayout(
     grow?: boolean
   }>,
 ) {
+  const dialog = useDialog()
   const inset = () => props.inset ?? DIALOG_INSET
   const newDesigns = useNewDesigns()
+  // A tightly spaced dialog drops its own padding and inter-block gaps; every other dialog keeps them.
+  const tight = () => dialog.tight
   const footerGap = () => (newDesigns() && props.footer && props.buttons === undefined ? (props.footerGap ?? 1) : 1)
   return (
     <box
       id={props.id}
       paddingLeft={inset()}
       paddingRight={inset()}
-      paddingBottom={1}
-      gap={1}
+      paddingBottom={tight() ? 0 : 1}
+      gap={tight() ? 0 : 1}
       flexGrow={props.grow ? 1 : undefined}
     >
       {props.header}
       <box
-        paddingBottom={Math.max(0, footerGap() - 1)}
-        marginBottom={Math.min(0, footerGap() - 1)}
+        paddingBottom={tight() ? 0 : Math.max(0, footerGap() - 1)}
+        marginBottom={tight() ? 0 : Math.min(0, footerGap() - 1)}
         flexGrow={props.grow ? 1 : undefined}
       >
         {props.children}
@@ -448,6 +495,8 @@ function init() {
     size: "medium" as DialogSize,
     centered: false,
     placement: "default" as DialogPlacement,
+    fit: false,
+    tight: false,
   })
 
   const renderer = useRenderer()
@@ -530,6 +579,8 @@ function init() {
         setStore("size", "medium")
         setStore("centered", false)
         setStore("placement", "default")
+        setStore("fit", false)
+        setStore("tight", false)
         setStore("stack", [])
       })
       refocus()
@@ -546,6 +597,8 @@ function init() {
         setStore("size", options?.size ?? "medium")
         setStore("centered", false)
         setStore("placement", "default")
+        setStore("fit", false)
+        setStore("tight", false)
         setStore("stack", [
           {
             element: input,
@@ -578,6 +631,18 @@ function init() {
     },
     setPlacement(placement: DialogPlacement) {
       setStore("placement", placement)
+    },
+    get fit() {
+      return store.fit
+    },
+    setFit(fit: boolean) {
+      setStore("fit", fit)
+    },
+    get tight() {
+      return store.tight
+    },
+    setTight(tight: boolean) {
+      setStore("tight", tight)
     },
   }
 }
@@ -614,7 +679,13 @@ export function DialogProvider(props: ParentProps) {
         }
       >
         <Show when={value.stack.length}>
-          <Dialog onClose={() => value.clear()} size={value.size} centered={value.centered} placement={value.placement}>
+          <Dialog
+            onClose={() => value.clear()}
+            size={value.size}
+            centered={value.centered}
+            placement={value.placement}
+            fit={value.fit}
+          >
             {/* Render each entry once: inserting the element function directly would re-run it, remounting
                 the dialog with fresh state, whenever a signal it reads at its root (e.g. a top-level <Show>) changes. */}
             <Show when={value.stack.at(-1)} keyed>

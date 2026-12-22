@@ -43,6 +43,18 @@ Claude Agent is never picked automatically. Select it in `redsun.jsonc`:
 
 WebSearch returns page contents encrypted, so a Claude model has to run each search. Haiku runs it, and its short summary of the results comes first, followed by the links. Searches use the Claude Agent provider's connection settings and the account your chats used last.
 
+### Perplexity
+
+When a Perplexity API key is connected, redsun also offers a search provider with the ID `perplexity`. The [Perplexity Search API](https://docs.perplexity.ai/docs/search/quickstart) needs an API key, so redsun lists this provider only while a key is connected.
+
+Connect Perplexity from the TUI with `/connect`, or set `PERPLEXITY_API_KEY` before starting redsun. A key saved only under Perplexity Agent is not used for search.
+
+```bash
+$ PERPLEXITY_API_KEY=your-key opencode
+```
+
+While a key is connected, random selection can pick Perplexity. Perplexity bills each successful search to the connected key.
+
 ## Selection
 
 Set a provider in `redsun.jsonc` to skip the selection prompt.

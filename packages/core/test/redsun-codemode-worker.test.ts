@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test"
+import { AI } from "@opencode/ai/effect"
 import { Agent } from "@opencode/core/agent"
+import { Bus } from "@opencode/core/bus"
 import { CodeModeAgents } from "@opencode/core/codemode/agents"
 import { CodeModeRepl } from "@opencode/core/codemode/repl"
 import { Config } from "@opencode/core/config"
@@ -11,6 +13,7 @@ import { Model } from "@opencode/core/model"
 import { Permission } from "@opencode/core/permission"
 import { RedsunWorkerModel } from "@opencode/core/plugin/redsun/worker-model"
 import { Session } from "@opencode/core/session"
+import { SessionContext } from "@opencode/core/session/context"
 import { Skill } from "@opencode/core/skill"
 import { CodeModeAgentsPlugin } from "@opencode/core/tool/plugin/codemode-agents"
 import { Effect, Layer, Ref } from "effect"
@@ -45,7 +48,10 @@ const run = (input: { stored?: string; agentModel?: Model.Ref; agent?: string; m
     Layer.succeed(Job.Service, {} as unknown as Job.Interface),
     Layer.succeed(CodeModeRepl.Service, {} as unknown as CodeModeRepl.Interface),
     Config.testLayer(),
-    Layer.succeed(Flag.Service, { enabled: () => Effect.succeed(true) } as unknown as Flag.Interface),
+    Layer.succeed(Flag.Service, {
+      enabled: () => Effect.succeed(true),
+      current: () => ({ subagent_join: { enabled: false } }),
+    } as unknown as Flag.Interface),
     Layer.succeed(Agent.Service, {
       resolve: (id) => Effect.succeed({ id, mode: "subagent", model: input.agentModel }),
     } as Agent.Interface),
@@ -81,6 +87,9 @@ const run = (input: { stored?: string; agentModel?: Model.Ref; agent?: string; m
       ask: () => Effect.die("A configured worker must not open the model picker"),
     } as unknown as Form.Interface),
     Layer.succeed(Skill.Service, { transform: () => Effect.void } as unknown as Skill.Interface),
+    Layer.succeed(SessionContext.Service, {} as unknown as SessionContext.Interface),
+    Layer.succeed(AI.Service, {} as unknown as AI.Interface),
+    Layer.succeed(Bus.Service, {} as unknown as Bus.Interface),
   )
   return Effect.runPromise(
     Effect.gen(function* () {

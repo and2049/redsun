@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js"
-import { useTerminalDimensions } from "@opentui/solid"
+import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import type { SessionMessageAssistant } from "@opencode/client/promise"
 import { useData } from "../../context/data"
 import { Keymap } from "../../context/keymap"

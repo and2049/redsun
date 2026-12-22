@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { Message, type SystemPart } from "@opencode/ai"
+import { Message, type SystemPart } from "@opencode/ai/effect"
 import { Config } from "@opencode/core/config"
 import { RedsunAttribution } from "@opencode/core/plugin/redsun/attribution"
 import { Effect, Layer } from "effect"

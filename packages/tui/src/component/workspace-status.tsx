@@ -1,5 +1,5 @@
 import { Show } from "solid-js"
-import { useTerminalDimensions } from "@opentui/solid"
+import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { useLocal } from "../context/local"
 import { useTheme } from "../context/theme"
 import { useRemoteControl } from "../context/remote-control"

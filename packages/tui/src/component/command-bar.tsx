@@ -1,6 +1,7 @@
 import { InputRenderable, type KeyEvent } from "@opentui/core"
 import { stringWidth } from "../util/string-width"
-import { useKeyboard, useTerminalDimensions } from "@opentui/solid"
+import { useKeyboard } from "@opentui/solid"
+import { useTerminalDimensions } from "../util/terminal-dimensions"
 import fuzzysort from "fuzzysort"
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import { commandAliases, resolveCommand } from "../vim"
