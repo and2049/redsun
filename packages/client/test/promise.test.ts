@@ -5,11 +5,9 @@ test("exposes every standard HTTP API group", () => {
   const client = OpenCode.make({ baseUrl: "http://localhost:3000" })
 
   expect(Object.keys(client)).toEqual([
-    "remote",
     "server",
     "location",
     "agent",
-    "remoteCatalog",
     "plugin",
     "session",
     "experimental",

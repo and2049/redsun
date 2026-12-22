@@ -40,7 +40,6 @@ import { VcsEvent } from "./vcs-event.js"
 import { WorkspaceEvent } from "./workspace-event.js"
 import { WorktreeEvent } from "./worktree-event.js"
 import { WebSearch } from "./websearch.js"
-import { RemoteControl } from "./remote-control.js"
 import { SessionMessagePin } from "./session-message-pin.js"
 import { Push } from "./push.js"
 
@@ -59,8 +58,6 @@ const foundationDefinitions = Event.inventory(
 
 const featureDefinitions = Event.inventory(
   SessionMessagePin.Updated,
-  RemoteControl.Changed,
-  RemoteControl.Sync,
   ...FileSystem.Event.Definitions,
   ...Reference.Event.Definitions,
   ...Permission.Event.Definitions,

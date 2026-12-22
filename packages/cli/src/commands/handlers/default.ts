@@ -42,7 +42,6 @@ export function resumeCommand(
   }
 }
 
-/** Opens the TUI for the root command's arguments; `redsun attach` reuses it after pairing. */
 export const launch = (input: Runtime.Input<typeof Commands>) =>
   Effect.gen(function* () {
     const requestedDirectory = Option.getOrUndefined(input.directory)
@@ -156,7 +155,6 @@ export const launch = (input: Runtime.Input<typeof Commands>) =>
         local: requestedServer === undefined,
         service: service
           ? {
-              registration: service.registration,
               reconnect: (signal) => runServicePromise(service.reconnect(), { signal }),
               restart: () => runServicePromise(service.restart()),
             }

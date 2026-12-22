@@ -13,17 +13,8 @@ test("AI token and reasoning labels follow upstream domain terminology", () => {
   expect(translate("es", "Tokens")).toBe("Tokens")
 })
 
-test("keyboard hints and recovery commands retain their executable identifiers", () => {
+test("keyboard hints retain their key names", () => {
   for (const locale of locales.slice(1)) {
     expect(translate(locale, "tab")).toBe("Tab")
-    expect(
-      translate(
-        locale,
-        "Backend identity has not been persisted; fix service configuration access and run remote disable to initialize it.",
-      ),
-    ).toContain("redsun remote disable")
-    expect(translate(locale, "Run `redsun service set hostname 0.0.0.0` to access the service remotely.")).toContain(
-      "redsun service set hostname 0.0.0.0",
-    )
   }
 })

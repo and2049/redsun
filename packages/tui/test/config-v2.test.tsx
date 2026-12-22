@@ -164,7 +164,6 @@ test("maps every migrated v1 keybind onto a command that still exists", () => {
 
 test("accepts every v2-only named command ID", () => {
   const commands = [
-    "server.pair",
     "session.toggle.exploration_grouping",
     "diff.down",
     "diff.up",

@@ -122,22 +122,25 @@ export function brand(text: string) {
 }
 
 // REDSUN: upstream sections and lines that are wrong for redsun: V1 guidance, and features
-// redsun does not ship (mini, the desktop app and its browser, the web UI). Both apply to
+// redsun does not ship (mini, the desktop app and its browser, the web UI, pairing and remote access). Both apply to
 // branded text, and a rule that no longer matches fails the sync instead of letting the
 // upstream text through.
 export const SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
   troubleshooting: ["In the desktop app", "Export logs", "Capture a performance trace"],
   plugins: ["Desktop"],
   "build/plugins/server": ["Support V1"],
-  "cli/commands": ["mini"],
+  "cli/commands": ["mini", "pair"],
   "cli/config": ["Mini", "Legacy `tui.json`"],
   "cli/index": ["Mini"],
   "cli/keybinds": ["Mini"],
+  "cli/web": ["Remote access"],
   compaction: ["Migration"],
+  policies: ["Remote access"],
   tools: ["Browser"],
 }
 
 export const PATCHES: Readonly<Record<string, ReadonlyArray<readonly [RegExp | string, string]>>> = {
+  "cli/keybinds": [[/^\| `server\.pair`[^\n]*\n/m, ""]],
   "build/plugins/rpc": [[/^A \[GUI plugin\]\(.*?\n```\n\n(?=### Subscribe)/ms, ""]],
   agents: [
     [" in new V2 agent configuration.", " in agent configuration."],
@@ -203,16 +206,15 @@ export const PATCHES: Readonly<Record<string, ReadonlyArray<readonly [RegExp | s
   "cli/theme": [["The default theme is `opencode`.", "The default theme is `dusk`."]],
   policies: [
     [/^Use `provider\.use` instead of the V1 [\s\S]*?\)\.\n\n/m, ""],
-    [
-      "The CLI, desktop app and editors on the same machine keep working.",
-      "The CLI and editors on the same machine keep working.",
-    ],
+    [", `experimental.server.pair`", ""],
   ],
   "cli/web": [
     [
       "redsun ships with a web UI that is served from the same server that powers the\nTUI. It's available by default and password-protected.",
-      "redsun does not ship a web UI. The server that powers the TUI is password\nprotected, and browser or remote clients connect to it over HTTP.",
+      "redsun does not ship a web UI. The server that powers the TUI is password\nprotected, and clients connect to it over HTTP.",
     ],
+    [/^```bash\n\$ redsun pair\n[\s\S]*?expire after 400 days\)\.\n\n/m, ""],
+    ["and open the printed link locally:", "and connect to the forwarded port:"],
   ],
   troubleshooting: [
     [

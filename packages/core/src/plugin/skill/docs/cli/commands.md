@@ -363,41 +363,6 @@ View all subcommands and flags.
 $ redsun serve --help
 ```
 
-## pair
-
-Prints one-time links, plus a QR code of the first one, that sign a browser or
-app in to the server. Links expire after 5 minutes and work once.
-
-```bash
-$ redsun pair
-```
-
-Use an external URL in the links.
-
-```bash
-$ redsun pair --url https://dev.example.com
-```
-
-Pair from anywhere through an OpenTunnel remote address. This exposes the
-server to the internet, so the first time it enables remote access it explains
-this and asks you to accept. See [Remote access](web.md#remote-access).
-
-```bash
-$ redsun pair --remote
-```
-
-Accept without a prompt, for example in a script without a terminal.
-
-```bash
-$ redsun pair --remote --yes
-```
-
-View all subcommands and flags.
-
-```bash
-$ redsun pair --help
-```
-
 ## service
 
 Manages the background server. See [Web](web.md).

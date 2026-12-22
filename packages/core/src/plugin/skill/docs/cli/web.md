@@ -1,30 +1,14 @@
 # Web
 
 redsun does not ship a web UI. The server that powers the TUI is password
-protected, and browser or remote clients connect to it over HTTP.
+protected, and clients connect to it over HTTP.
 
 ## Access
-
-```bash
-$ redsun pair
-
-  Open a link to connect. Links work once and expire in 5 minutes.
-
-  http://127.0.0.1:49374/auth/connect/...
-
-  █▀▀▀▀▀█ ...
-```
-
-Opening a link in a browser signs it in with a session cookie and loads the web
-UI. Scanning the QR code from the redsun app, or pasting the link into its
-server address field, connects the app the same way. Paired sessions stay signed
-in until you change the server password, which signs every session out (browser
-cookies expire after 400 days).
 
 ### Over SSH
 
 When the server listens only on localhost, forward its port from your machine
-and open the printed link locally:
+and connect to the forwarded port:
 
 ```bash
 $ ssh -L 49374:127.0.0.1:49374 my-server
@@ -49,50 +33,6 @@ http://127.0.0.1:49374
 ```
 
 You can change this config with the `redsun service` command.
-
-### Remote access
-
-To connect from anywhere, pair through an [OpenTunnel](https://github.com/anomalyco/opentunnel)
-remote address:
-
-```bash
-$ redsun pair --remote
-```
-
-The first time it turns remote access on, it asks before going ahead:
-
-```text
-▲  This will expose your redsun server to the internet.
-│  Traffic is end-to-end encrypted, and access requires your server password.
-│  To pair locally instead, run `redsun pair` without the --remote flag.
-│
-◆  Expose your server to the internet?
-│  ● Yes / ○ No
-```
-
-Without an interactive terminal, the command fails unless you pass `--yes` to
-accept. Once accepted, later runs skip the prompt, even after remote access has
-been turned off with `redsun service set remote false`.
-
-Remote access uses the public relay at `opentunnel.xyz`. To use your own
-OpenTunnel server instead, set `OPENTUNNEL_API` to its URL. `pair --remote`
-creates the tunnel from your shell and the background server connects it, so
-both need the variable:
-
-```bash
-$ redsun service set env OPENTUNNEL_API https://tunnel.example.com
-$ OPENTUNNEL_API=https://tunnel.example.com redsun pair --remote
-```
-
-A device keeps one tunnel, on the relay that created it. To move to another
-relay, first delete that tunnel with the
-[OpenTunnel CLI](https://github.com/anomalyco/opentunnel), with `OPENTUNNEL_API`
-pointing at the old relay (unset for `opentunnel.xyz`), then turn remote access
-on again as above:
-
-```bash
-$ opentunnel delete --yes
-```
 
 ## Configure
 

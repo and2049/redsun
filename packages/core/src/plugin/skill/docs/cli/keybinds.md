@@ -93,7 +93,6 @@ Unknown command IDs are ignored.
 | `help.show`                | `none`                        | Open help dialog                    |
 | `docs.open`                | `none`                        | Open documentation                  |
 | `opencode.settings`        | `none`                        | Open settings                       |
-| `server.pair`              | `none`                        | Pair device                         |
 | `service.restart`          | `none`                        | Restart service                     |
 | `location.reload`          | `none`                        | Reload configuration                |
 

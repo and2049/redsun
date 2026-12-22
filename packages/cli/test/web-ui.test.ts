@@ -77,35 +77,6 @@ describe("web UI", () => {
       )
       expect(response.status).toBe(200)
       expect(yield* Effect.promise(() => response.json())).toHaveProperty("pid")
-
-      const pairing = yield* Effect.promise(() =>
-        fetch(new URL("/api/pair", origin), {
-          method: "POST",
-          headers: { authorization: `Basic ${btoa("opencode:secret")}` },
-        }).then((response) => response.json() as Promise<{ code: string }>),
-      )
-      const redirect = yield* Effect.promise(() =>
-        fetch(new URL(`/auth/connect/${pairing.code}`, origin), {
-          redirect: "manual",
-          headers: { accept: "text/html" },
-        }),
-      )
-      expect(redirect.status).toBe(302)
-      expect(redirect.headers.get("location")).toBe(`/#pair=${encodeURIComponent(pairing.code)}`)
-      expect(redirect.headers.get("cache-control")).toBe("no-store")
-      expect(redirect.headers.get("set-cookie")).toBeNull()
-      const redeemed = yield* Effect.promise(() =>
-        fetch(new URL(`/auth/connect/${pairing.code}`, origin), {
-          headers: { accept: "application/json" },
-        }).then((response) => response.json() as Promise<{ token: string }>),
-      )
-      const authorized = yield* Effect.promise(() =>
-        fetch(new URL("/api/info", origin), {
-          headers: { authorization: `Basic ${btoa(`opencode:${redeemed.token}`)}` },
-        }),
-      )
-      expect(authorized.status).toBe(200)
-      yield* Effect.promise(() => authorized.arrayBuffer())
     }).pipe(Effect.provide(NodeFileSystem.layer)),
   )
 

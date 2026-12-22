@@ -14,7 +14,6 @@ import {
 } from "@opencode/protocol/errors"
 import { SessionMediaMessagesResponse } from "@opencode/protocol/groups/message"
 import { failedMessageDecode, missingSession } from "./session-error"
-import { RemoteProjection } from "../remote-projection"
 
 const DefaultMessagesLimit = 50
 
@@ -119,8 +118,7 @@ export const MessageHandler = HttpApiBuilder.group(Api, "server.message", (handl
               },
             }
           }
-          // Companion history always uses the projected representation, including when media refs are requested.
-          if (wantsMediaRefs(ctx.request) && !(yield* RemoteProjection.isRemote)) {
+          if (wantsMediaRefs(ctx.request)) {
             const messages = yield* session
               .messagesWithRefs(input)
               .pipe(
@@ -135,8 +133,7 @@ export const MessageHandler = HttpApiBuilder.group(Api, "server.message", (handl
               Effect.catchTag("Session.NotFoundError", missingSession),
               Effect.catchTag("Session.MessageDecodeError", failedMessageDecode),
             )
-          // REDSUN: companion clients get the projected history.
-          return page((yield* RemoteProjection.isRemote) ? messages.map(RemoteProjection.message) : messages)
+          return page(messages)
         }),
       )
   }),

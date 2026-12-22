@@ -1,32 +1,5 @@
 import type {
-  RemoteCompanionGetOutput,
-  RemoteCompanionConfigureInput,
-  RemoteCompanionConfigureOutput,
-  RemoteCompanionRegisterOutput,
-  RemoteCompanionCancelOutput,
-  RemoteCompanionApproveInput,
-  RemoteCompanionApproveOutput,
-  RemoteTunnelGetOutput,
-  RemoteTunnelConfigureInput,
-  RemoteTunnelConfigureOutput,
-  RemoteComputersGetOutput,
-  RemoteComputersConfigureInput,
-  RemoteComputersConfigureOutput,
-  RemoteComputersPairingOutput,
-  RemoteEnableOutput,
-  RemoteStatusOutput,
-  RemotePolicyInput,
-  RemotePolicyOutput,
-  RemoteEnrollInput,
-  RemoteEnrollOutput,
-  RemoteRevokeOutput,
-  RemoteHeartbeatInput,
-  RemoteHeartbeatOutput,
   ServerInfoOutput,
-  ServerPairOutput,
-  ServerConnectInput,
-  ServerConnectOutput,
-  ServerSessionOutput,
   LocationGetInput,
   LocationGetOutput,
   LocationReloadOutput,
@@ -34,11 +7,6 @@ import type {
   AgentListOutput,
   AgentGetInput,
   AgentGetOutput,
-  RemoteCatalogThemeOutput,
-  RemoteCatalogAgentsInput,
-  RemoteCatalogAgentsOutput,
-  RemoteCatalogModelsInput,
-  RemoteCatalogModelsOutput,
   PluginListInput,
   PluginListOutput,
   PluginGuiInput,
@@ -605,216 +573,10 @@ export function make(options: ClientOptions) {
   })
 
   const client = {
-    remote: {
-      companion: {
-        get: (requestOptions?: RequestOptions) =>
-          request<RemoteCompanionGetOutput>(
-            {
-              method: "GET",
-              path: `/api/remote/companion`,
-              successStatus: 200,
-              declaredStatuses: [400, 401],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        configure: (input: RemoteCompanionConfigureInput, requestOptions?: RequestOptions) =>
-          request<RemoteCompanionConfigureOutput>(
-            {
-              method: "PUT",
-              path: `/api/remote/companion`,
-              body: { origin: input["origin"], port: input["port"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        register: (requestOptions?: RequestOptions) =>
-          request<RemoteCompanionRegisterOutput>(
-            {
-              method: "POST",
-              path: `/api/remote/companion/registration`,
-              successStatus: 204,
-              declaredStatuses: [400, 401, 409],
-              empty: true,
-            },
-            requestOptions,
-          ),
-        cancel: (requestOptions?: RequestOptions) =>
-          request<RemoteCompanionCancelOutput>(
-            {
-              method: "DELETE",
-              path: `/api/remote/companion/registration`,
-              successStatus: 204,
-              declaredStatuses: [400, 401, 409],
-              empty: true,
-            },
-            requestOptions,
-          ),
-        approve: (input: RemoteCompanionApproveInput, requestOptions?: RequestOptions) =>
-          request<RemoteCompanionApproveOutput>(
-            {
-              method: "POST",
-              path: `/api/remote/companion/approval`,
-              body: { requestID: input["requestID"], fingerprint: input["fingerprint"] },
-              successStatus: 204,
-              declaredStatuses: [400, 401, 409],
-              empty: true,
-            },
-            requestOptions,
-          ),
-      },
-      tunnel: {
-        get: (requestOptions?: RequestOptions) =>
-          request<RemoteTunnelGetOutput>(
-            {
-              method: "GET",
-              path: `/api/remote/tunnel`,
-              successStatus: 200,
-              declaredStatuses: [400, 401],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        configure: (input: RemoteTunnelConfigureInput, requestOptions?: RequestOptions) =>
-          request<RemoteTunnelConfigureOutput>(
-            {
-              method: "PUT",
-              path: `/api/remote/tunnel`,
-              body: { enabled: input["enabled"], rotate: input["rotate"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 503],
-              empty: false,
-            },
-            requestOptions,
-          ),
-      },
-      computers: {
-        get: (requestOptions?: RequestOptions) =>
-          request<RemoteComputersGetOutput>(
-            {
-              method: "GET",
-              path: `/api/remote/computers`,
-              successStatus: 200,
-              declaredStatuses: [400, 401],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        configure: (input: RemoteComputersConfigureInput, requestOptions?: RequestOptions) =>
-          request<RemoteComputersConfigureOutput>(
-            {
-              method: "PUT",
-              path: `/api/remote/computers`,
-              body: { enabled: input["enabled"], rotate: input["rotate"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 503],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        pairing: (requestOptions?: RequestOptions) =>
-          request<RemoteComputersPairingOutput>(
-            {
-              method: "POST",
-              path: `/api/remote/computers/pairing`,
-              successStatus: 200,
-              declaredStatuses: [400, 401, 503],
-              empty: false,
-            },
-            requestOptions,
-          ),
-      },
-      enable: (requestOptions?: RequestOptions) =>
-        request<RemoteEnableOutput>(
-          {
-            method: "POST",
-            path: `/api/remote/enable`,
-            successStatus: 200,
-            declaredStatuses: [400, 401, 503],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      status: (requestOptions?: RequestOptions) =>
-        request<RemoteStatusOutput>(
-          { method: "GET", path: `/api/remote`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
-          requestOptions,
-        ),
-      policy: (input: RemotePolicyInput, requestOptions?: RequestOptions) =>
-        request<RemotePolicyOutput>(
-          {
-            method: "PUT",
-            path: `/api/remote/policy`,
-            body: { enabled: input["enabled"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      enroll: (input: RemoteEnrollInput, requestOptions?: RequestOptions) =>
-        request<RemoteEnrollOutput>(
-          {
-            method: "POST",
-            path: `/api/remote/enrollment`,
-            body: { backendID: input["backendID"], credentialID: input["credentialID"], digest: input["digest"] },
-            successStatus: 204,
-            declaredStatuses: [400, 401, 409, 503],
-            empty: true,
-          },
-          requestOptions,
-        ),
-      revoke: (requestOptions?: RequestOptions) =>
-        request<RemoteRevokeOutput>(
-          {
-            method: "DELETE",
-            path: `/api/remote/enrollment`,
-            successStatus: 200,
-            declaredStatuses: [400, 401],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      heartbeat: (input: RemoteHeartbeatInput, requestOptions?: RequestOptions) =>
-        request<RemoteHeartbeatOutput>(
-          {
-            method: "POST",
-            path: `/api/remote/heartbeat`,
-            body: { connected: input["connected"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401],
-            empty: false,
-          },
-          requestOptions,
-        ),
-    },
     server: {
       info: (requestOptions?: RequestOptions) =>
         request<ServerInfoOutput>(
           { method: "GET", path: `/api/info`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
-          requestOptions,
-        ),
-      pair: (requestOptions?: RequestOptions) =>
-        request<ServerPairOutput>(
-          { method: "POST", path: `/api/pair`, successStatus: 200, declaredStatuses: [400, 401, 403], empty: false },
-          requestOptions,
-        ),
-      connect: (input: ServerConnectInput, requestOptions?: RequestOptions) =>
-        request<ServerConnectOutput>(
-          {
-            method: "GET",
-            path: `/auth/connect/${encodeURIComponent(input.code)}`,
-            successStatus: 200,
-            declaredStatuses: [400, 401, 403],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      session: (requestOptions?: RequestOptions) =>
-        request<ServerSessionOutput>(
-          { method: "POST", path: `/api/auth/session`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
           requestOptions,
         ),
     },
@@ -864,43 +626,6 @@ export function make(options: ClientOptions) {
             query: { location: input["location"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-    },
-    remoteCatalog: {
-      theme: (requestOptions?: RequestOptions) =>
-        request<RemoteCatalogThemeOutput>(
-          {
-            method: "GET",
-            path: `/api/remote/theme`,
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      agents: (input?: RemoteCatalogAgentsInput, requestOptions?: RequestOptions) =>
-        request<RemoteCatalogAgentsOutput>(
-          {
-            method: "GET",
-            path: `/api/remote/agent`,
-            query: { location: input?.["location"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404],
-            empty: false,
-          },
-          requestOptions,
-        ),
-      models: (input?: RemoteCatalogModelsInput, requestOptions?: RequestOptions) =>
-        request<RemoteCatalogModelsOutput>(
-          {
-            method: "GET",
-            path: `/api/remote/model`,
-            query: { location: input?.["location"] },
-            successStatus: 200,
-            declaredStatuses: [400, 401, 404, 503],
             empty: false,
           },
           requestOptions,

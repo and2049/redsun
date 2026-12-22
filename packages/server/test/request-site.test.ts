@@ -59,16 +59,7 @@ it.live("rejects API navigations and calls from other sites while other clients 
       yield* status(read, { "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "video" }),
     ).toBe(200)
 
-    // Pairing links and artifact pages are opened from elsewhere on purpose.
-    const pairRedirect = yield* Effect.promise(() =>
-      fetch(new URL("/auth/connect/expired", server.base), {
-        headers: { ...server.headers, ...navigate("cross-site"), accept: "text/html" },
-        redirect: "manual",
-      }),
-    )
-    expect(pairRedirect.status).toBe(302)
-    expect(pairRedirect.headers.get("location")).toBe("/#pair=expired")
-    expect(yield* status("/auth/connect/expired", { ...navigate("cross-site"), accept: "application/json" })).toBe(401)
+    // Artifact pages are opened from elsewhere on purpose.
     const artifact = new URL("/api/experimental/artifacts/art_missing/view/", server.base)
     artifact.searchParams.set("location[directory]", tmp.path)
     const opened = yield* Effect.promise(() =>

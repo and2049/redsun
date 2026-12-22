@@ -61,13 +61,6 @@ const Handlers = Runtime.handlers(Commands, {
   uninstall: () => import("./commands/handlers/uninstall"),
   acp: () => import("./commands/handlers/acp"),
   api: () => import("./commands/handlers/api"),
-  remote: {
-    $: () => import("./commands/handlers/remote"),
-    companion: () => import("./commands/handlers/remote-companion"),
-    tunnel: () => import("./commands/handlers/remote-tunnel"),
-    computers: () => import("./commands/handlers/remote-computers"),
-  },
-  attach: () => import("./commands/handlers/attach"),
   auth: {
     list: () => import("./commands/handlers/auth/list"),
     login: () => import("./commands/handlers/auth/login"),
@@ -105,7 +98,6 @@ const Handlers = Runtime.handlers(Commands, {
     remove: () => import("./commands/handlers/machine/remove"),
     update: () => import("./commands/handlers/machine/update"),
   },
-  pair: () => import("./commands/handlers/pair"),
   reload: () => import("./commands/handlers/reload"),
   session: {
     list: () => import("./commands/handlers/session/list"),
@@ -154,11 +146,7 @@ Effect.gen(function* () {
     local: OPENCODE_LOCAL,
     args: loggedArgs,
   })
-  const args = process.argv.slice(2)
-  return yield* Runtime.run(Commands, Handlers, {
-    version: OPENCODE_VERSION,
-    args: args[0] === "remote" && args[1] === "companion" ? [...args.slice(0, 2), "--", ...args.slice(2)] : args,
-  })
+  return yield* Runtime.run(Commands, Handlers, { version: OPENCODE_VERSION })
 }).pipe(
   Effect.catchCause((cause) =>
     Effect.logError("cli process failed", {

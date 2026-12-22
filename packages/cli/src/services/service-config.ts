@@ -2,12 +2,10 @@ import { Global } from "@opencode/util/global"
 import { OPENCODE_CHANNEL, OPENCODE_VERSION } from "../version"
 import { Hash } from "@opencode/util/hash"
 import { Service } from "@opencode/client/effect/service"
-import { OpenCode } from "@opencode/client/promise"
 import { Effect, FileSystem, Option, Result, Schedule, Schema } from "effect"
 import { randomBytes } from "crypto"
 import path from "path"
 import { selfCommand } from "../util/process"
-import { RemoteControl } from "@opencode/schema/remote-control"
 
 // The CLI's service configuration file, plus the Service.EnsureOptions binding that
 // points the client package's service operations at this CLI: which
@@ -15,15 +13,11 @@ import { RemoteControl } from "@opencode/schema/remote-control"
 
 export const Info = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
-  // Upstream's key for the backend route. Redsun does not write it; the service folds one it finds into
-  // `remote_control.computers` on its next start, and the CLI only keeps it out of `service get` meanwhile.
-  remote: Schema.optional(Schema.Struct({ route: Schema.String })),
   hostname: Schema.optional(Schema.String),
   port: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(65_535))),
   password: Schema.optional(Schema.String),
   cors: Schema.optional(Schema.Array(Schema.String)),
   env: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  remote_control: Schema.optional(RemoteControl.Settings),
 })
 export type Info = typeof Info.Type
 
@@ -40,10 +34,6 @@ const keys = ["disabled", "hostname", "port", "password", "cors", "env"] as cons
 type Key = (typeof keys)[number]
 
 const decodeInfo = Schema.decodeUnknownResult(Schema.fromJsonString(Info))
-// Earlier upstream builds stored remote access as a boolean; redsun never writes it, so it is only tolerated on read.
-const decodeLegacy = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ ...Info.fields, remote: Schema.Boolean })),
-)
 const decodeRegistration = Schema.decodeUnknownEffect(Schema.fromJsonString(Service.Info))
 
 export function filename(channel = OPENCODE_CHANNEL) {
@@ -144,7 +134,6 @@ const paths = Effect.gen(function* () {
   }
 })
 
-export const configPath = paths.pipe(Effect.map((value) => value.configFile))
 // Clients find the service at its registration under XDG_STATE_HOME. A saved value would move the
 // registration away from them, and children of the service (tool shells, a relaunched Desktop) would
 // look for it in the wrong place, so the service keeps the state directory it was launched with.
@@ -169,32 +158,6 @@ export const options = Effect.fnUntraced(function* (input: { readonly checkVersi
   }
 })
 
-const matchesStar = /^\**[*?]\**$/
-
-// Read-only policy check against an already-running service (never starts one or mints a pairing code) so a deny
-// policy fails before the consent prompt, tunnel provisioning, restart, or saving remote=true.
-export const assertRemoteAllowed = Effect.fn("cli.service-config.assert-remote-allowed")(function* (
-  client?: ReturnType<typeof OpenCode.make>,
-) {
-  const target =
-    client ??
-    (yield* Service.discover({ file: yield* registrationFile() }).pipe(
-      Effect.map((endpoint) =>
-        endpoint ? OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) }) : undefined,
-      ),
-    ))
-  if (target === undefined) return
-  const global = yield* Global.Service
-  const entries = yield* Effect.tryPromise(() => target.config.get({ location: { directory: global.config } }))
-  const policy = entries
-    .filter((entry) => entry.type === "document")
-    .toReversed()
-    .flatMap((entry) => entry.info.policies ?? [])
-    .findLast((item) => item.action === "experimental.server.pair" && matchesStar.test(item.resource))
-  if (policy?.effect === "deny")
-    return yield* Effect.fail(new Error("Blocked by configuration policy: remote access is turned off"))
-})
-
 export const read = Effect.fn("cli.service-config.read")(function* () {
   const { fs, configFile, legacyConfigFile } = yield* paths
   if (legacyConfigFile) yield* migrateConfig(legacyConfigFile, configFile)
@@ -207,13 +170,6 @@ export const read = Effect.fn("cli.service-config.read")(function* () {
   if (text === undefined) return {} satisfies Info
   const info = decodeInfo(text, { errors: "all" })
   if (Result.isSuccess(info)) return info.success
-  const legacy = decodeLegacy(text)
-  if (Option.isSome(legacy)) {
-    // A boolean remote predates redsun and upstream's route repair; the server folds a structured route into
-    // `remote_control.computers`, so the boolean is only dropped here, never written back.
-    const { remote: _enabled, ...rest } = legacy.value
-    return rest as Info
-  }
   return yield* new InvalidError({ path: configFile, issue: info.failure.message })
 })
 
@@ -238,27 +194,8 @@ export const password = Effect.fn("cli.service-config.password")(function* (valu
 
 export const get = Effect.fn("cli.service-config.get")(function* (key?: string, name?: string) {
   if (key === undefined) {
-    const { password: _password, remote_control, remote: legacy, ...safe } = yield* read()
-    // Routes are as sensitive as the password: the unguessable half of a public address. The running service owns
-    // phone and computer access (`redsun remote tunnel|computers`); this only shows whether they are on.
-    const computers = remote_control?.computers ?? (legacy === undefined ? undefined : { enabled: true })
-    return JSON.stringify(
-      {
-        ...safe,
-        ...(remote_control || computers
-          ? {
-              remote_control: {
-                enabled: remote_control?.enabled,
-                origin: remote_control?.origin,
-                port: remote_control?.port,
-                ...(computers ? { computers: { enabled: computers.enabled } } : {}),
-              },
-            }
-          : {}),
-      },
-      null,
-      2,
-    )
+    const { password: _password, ...safe } = yield* read()
+    return JSON.stringify(safe, null, 2)
   }
   const selected = configKey(key)
   if (selected !== "env" && name !== undefined) throw new Error(`Usage: opencode service get ${selected}`)
