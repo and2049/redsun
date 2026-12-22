@@ -11,7 +11,6 @@ import { hasPtyConnectTicketURL } from "@opencode/protocol/groups/pty"
 import { hasPersistentPtyConnectTicketURL } from "@opencode/protocol/groups/persistent-pty"
 import { hasMcpClientTicketURL } from "@opencode/protocol/groups/mcp"
 import { hasMachineFileTicketURL, isMachineLinkUpgrade } from "@opencode/protocol/groups/machine"
-import { isPairingConnectURL } from "@opencode/protocol/groups/server"
 import { Global } from "@opencode/util/global"
 import { Cause, Context, Effect, Exit, Latch, Layer, Option, Ref, Scope } from "effect"
 import { HttpBody, HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
@@ -28,8 +27,6 @@ import { createRoutes } from "./routes"
 import { ServerInfo } from "./server-info"
 import { Status } from "./service-status"
 import type { ServerOptions } from "./options"
-import { RemoteAccess } from "./remote-access"
-import { RemoteControlAccess } from "./remote-control-access"
 
 export interface Lifecycle<E = never, R = never> {
   readonly onListen: (
@@ -132,9 +129,6 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     const host = address.family === "IPv6" ? `[${address.address}]` : address.address
     return ServerInfo.connectionURLs(`http://${host}:${address.port}`, hostname)
   }
-  // The remote-control service publishes the public backend URL while its computers route is attached.
-  const computers = { urls: [] as ReadonlyArray<string> }
-  const urls = () => [...localURLs(), ...computers.urls]
   const application = yield* Ref.make(Option.none<App>())
   // Off until the routes are up, which is when the flag can be read.
   const machinesFlag = yield* Ref.make(Effect.succeed(false))
@@ -144,7 +138,7 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     application,
     machinesFlag,
     options.app?.version ?? "unknown",
-    urls,
+    localURLs,
     Global.Path.tmp,
   )
   // Request fibers may continue inbound trace context, but must not inherit the server startup parent.
@@ -194,11 +188,7 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
           ...options,
           password,
         },
-        urls,
-        [],
-        (list) => {
-          computers.urls = list
-        },
+        localURLs,
       ).pipe(Layer.provideMerge(NodeHttpServer.layerHttpServices)),
       applicationScope,
     )
@@ -216,8 +206,6 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     return {
       address: bound.http.address,
       shutdown: shutdown.await,
-      /** Why managed policy turns off remote access, if it does. */
-      remoteAccessDenied: yield* RemoteAccess.make.pipe(Effect.provide(context)),
       updateAvailable: (version: string) =>
         bus.publish(InstallationEvent.UpdateAvailable, { version }).pipe(Effect.asVoid),
       updated: (version: string) => bus.publish(InstallationEvent.Updated, { version }).pipe(Effect.asVoid),
@@ -290,9 +278,6 @@ function dispatch(
   return Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const url = rawRequestURL(request.url)
-    const bearer = /^Bearer\s/i.test(request.headers.authorization ?? "")
-    const remote = url !== undefined && RemoteControlAccess.route(request.method, url.pathname)
-    if (bearer && !remote) return unauthorizedResponse(request)
     const state = yield* status.current
     const app = yield* Ref.get(application)
     const machines = yield* Ref.get(machinesFlag)
@@ -304,17 +289,13 @@ function dispatch(
     const ticket =
       url !== undefined &&
       ((request.method === "GET" &&
-        (hasPtyConnectTicketURL(url) ||
-          hasPersistentPtyConnectTicketURL(url) ||
-          hasMcpClientTicketURL(url))) ||
+        (hasPtyConnectTicketURL(url) || hasPersistentPtyConnectTicketURL(url) || hasMcpClientTicketURL(url))) ||
         ((request.method === "GET" || request.method === "HEAD") && hasMachineFileTicketURL(url)))
     if (
-      !(url !== undefined && isPairingConnectURL(url)) &&
       (!ready ||
         (!ticket &&
           // With machines off the link's path is an unknown route, and gets this 401 like one.
           !(isMachineLinkUpgrade(request) && (yield* machines)))) &&
-      !(ready && bearer && remote) &&
       !(yield* authorizedRequest(request, auth))
     )
       return unauthorizedResponse(request)

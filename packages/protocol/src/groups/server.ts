@@ -1,6 +1,5 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { ForbiddenError, UnauthorizedError } from "../errors.js"
 
 export const ServerInfo = Schema.Struct({
   version: Schema.String,
@@ -21,74 +20,14 @@ export const ServerInfo = Schema.Struct({
 }).annotate({ identifier: "ServerInfo" })
 export type ServerInfo = typeof ServerInfo.Type
 
-export const PairingCode = Schema.Struct({
-  code: Schema.String,
-  expires_in: Schema.Int,
-}).annotate({ identifier: "PairingCode" })
-export type PairingCode = typeof PairingCode.Type
-
-export const PairingSession = Schema.Struct({
-  token: Schema.String,
-}).annotate({ identifier: "PairingSession" })
-export type PairingSession = typeof PairingSession.Type
-
-export const PAIRING_CONNECT_PATH = "/auth/connect/:code"
-
-const PAIRING_CONNECT_URL = /^\/auth\/connect\/[^/]+$/
-
-export function isPairingConnectURL(url: URL) {
-  return PAIRING_CONNECT_URL.test(url.pathname)
-}
-
-export const ServerGroup = HttpApiGroup.make("server.server")
-  .add(
-    HttpApiEndpoint.get("server.info", "/api/info", {
-      success: ServerInfo,
-    }).annotateMerge(
-      OpenApi.annotations({
-        identifier: "server.info",
-        summary: "Get server info",
-        description: "Return the server identity, connection URLs, paths, and readiness status.",
-      }),
-    ),
-  )
-  .add(
-    HttpApiEndpoint.post("server.pair", "/api/pair", {
-      success: PairingCode,
-      error: ForbiddenError,
-    }).annotateMerge(
-      OpenApi.annotations({
-        identifier: "server.pair",
-        summary: "Create pairing code",
-        description: "Create a short-lived, single-use code for a /auth/connect/:code pairing link.",
-      }),
-    ),
-  )
-  .add(
-    HttpApiEndpoint.get("server.connect", PAIRING_CONNECT_PATH, {
-      params: { code: Schema.String },
-      success: PairingSession,
-      error: [UnauthorizedError, ForbiddenError],
-    }).annotateMerge(
-      OpenApi.annotations({
-        identifier: "server.connect",
-        summary: "Redeem pairing code",
-        description:
-          "Redeem a pairing code. Browsers receive a session cookie and a redirect to the web app; requests that accept JSON receive a session token to use as the password.",
-      }),
-    ),
-  )
-  .add(
-    HttpApiEndpoint.post("server.session", "/api/auth/session", {
-      success: PairingSession,
-      error: UnauthorizedError,
-    }).annotateMerge(
-      OpenApi.annotations({
-        identifier: "server.session",
-        summary: "Renew session token",
-        description:
-          "Issue a fresh session token to an authorized client, so an attached TUI renews before its pairing token expires.",
-      }),
-    ),
-  )
-  .annotateMerge(OpenApi.annotations({ title: "server" }))
+export const ServerGroup = HttpApiGroup.make("server.server").add(
+  HttpApiEndpoint.get("server.info", "/api/info", {
+    success: ServerInfo,
+  }).annotateMerge(
+    OpenApi.annotations({
+      identifier: "server.info",
+      summary: "Get server info",
+      description: "Return the server identity, connection URLs, paths, and readiness status.",
+    }),
+  ),
+)

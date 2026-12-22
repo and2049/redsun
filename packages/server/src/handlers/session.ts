@@ -36,7 +36,6 @@ import {
 import { AbsolutePath } from "@opencode/core/schema"
 import { locationErrors } from "../location"
 import { failedMessageDecode, failedSnapshot, missingMessage, missingSession, skillLoadFailed } from "./session-error"
-import { RemoteProjection } from "../remote-projection"
 
 const promptErrors = {
   "Session.AttachmentError": (error: Session.AttachmentError) =>
@@ -88,7 +87,6 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       const form = yield* Form.Service
       const info = yield* form.get(formID).pipe(Effect.catchTag("Form.NotFoundError", () => missingForm(formID)))
       if (info.sessionID !== sessionID) return yield* missingForm(formID)
-      if ((yield* RemoteProjection.isRemote) && !RemoteProjection.formAllowed(info)) return yield* missingForm(formID)
       return { form, info }
     })
     const busySession = (error: Session.BusyError) =>
@@ -115,7 +113,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.list",
         Effect.fnUntraced(function* (ctx) {
-          const page = yield* session
+          return yield* session
             .list(ctx.query)
             .pipe(
               Effect.catchTag(
@@ -123,8 +121,6 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 (error) => new InvalidCursorError({ message: error.message }),
               ),
             )
-          if (yield* RemoteProjection.isRemote) return { ...page, data: page.data.map(RemoteProjection.session) }
-          return page
         }),
       )
       .handle(
@@ -169,11 +165,6 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 Effect.catchTag(
                   "Session.FolderNotFoundError",
                   (error) => new InvalidRequestError({ message: error.message }),
-                ),
-                Effect.flatMap((value) =>
-                  RemoteProjection.isRemote.pipe(
-                    Effect.map((remote) => (remote ? RemoteProjection.session(value) : value)),
-                  ),
                 ),
               ),
           }
@@ -237,14 +228,9 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.get",
         Effect.fnUntraced(function* (ctx) {
           return {
-            data: yield* session.get(ctx.params.sessionID).pipe(
-              Effect.catchTag("Session.NotFoundError", missingSession),
-              Effect.flatMap((value) =>
-                RemoteProjection.isRemote.pipe(
-                  Effect.map((remote) => (remote ? RemoteProjection.session(value) : value)),
-                ),
-              ),
-            ),
+            data: yield* session
+              .get(ctx.params.sessionID)
+              .pipe(Effect.catchTag("Session.NotFoundError", missingSession)),
           }
         }),
       )
@@ -364,33 +350,34 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.prompt",
         Effect.fnUntraced(function* (ctx) {
-          const data = yield* session
-            .prompt({
-              sessionID: ctx.params.sessionID,
-              id: ctx.payload.id,
-              text: ctx.payload.text,
-              files: ctx.payload.files,
-              agents: ctx.payload.agents,
-              skills: ctx.payload.skills,
-              metadata: ctx.payload.metadata,
-              delivery: ctx.payload.delivery,
-              resume: ctx.payload.resume,
-            })
-            .pipe(
-              Effect.catchTag("Session.NotFoundError", missingSession),
-              Effect.catchTag("Session.ClosedError", closedSession),
-              Effect.catchTag("Session.PromptConflictError", (error) =>
-                Effect.fail(
-                  new ConflictError({
-                    message: `Prompt message ID conflicts with an existing durable record: ${error.messageID}`,
-                    resource: error.messageID,
-                  }),
+          return {
+            data: yield* session
+              .prompt({
+                sessionID: ctx.params.sessionID,
+                id: ctx.payload.id,
+                text: ctx.payload.text,
+                files: ctx.payload.files,
+                agents: ctx.payload.agents,
+                skills: ctx.payload.skills,
+                metadata: ctx.payload.metadata,
+                delivery: ctx.payload.delivery,
+                resume: ctx.payload.resume,
+              })
+              .pipe(
+                Effect.catchTag("Session.NotFoundError", missingSession),
+                Effect.catchTag("Session.ClosedError", closedSession),
+                Effect.catchTag("Session.PromptConflictError", (error) =>
+                  Effect.fail(
+                    new ConflictError({
+                      message: `Prompt message ID conflicts with an existing durable record: ${error.messageID}`,
+                      resource: error.messageID,
+                    }),
+                  ),
                 ),
+                Effect.catchTags(promptErrors),
+                locationErrors,
               ),
-              Effect.catchTags(promptErrors),
-              locationErrors,
-            )
-          return { data: yield* RemoteProjection.project(data, RemoteProjection.user) }
+          }
         }),
       )
       .handle(
@@ -642,17 +629,16 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.inbox.list",
         Effect.fnUntraced(function* (ctx) {
-          if (wantsMediaRefs(ctx.request) && !(yield* RemoteProjection.isRemote))
+          if (wantsMediaRefs(ctx.request))
             return yield* HttpServerResponse.schemaJson(SessionMediaInboxResponse)({
               data: yield* session
                 .inboxWithRefs(ctx.params.sessionID)
                 .pipe(Effect.catchTag("Session.NotFoundError", missingSession)),
             }).pipe(Effect.orDie)
           return {
-            data: yield* session.inbox(ctx.params.sessionID).pipe(
-              Effect.catchTag("Session.NotFoundError", missingSession),
-              Effect.flatMap((value) => RemoteProjection.project(value, (items) => items.map(RemoteProjection.inbox))),
-            ),
+            data: yield* session
+              .inbox(ctx.params.sessionID)
+              .pipe(Effect.catchTag("Session.NotFoundError", missingSession)),
           }
         }),
       )
@@ -738,7 +724,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.message",
         Effect.fnUntraced(function* (ctx) {
           yield* session.get(ctx.params.sessionID).pipe(Effect.catchTag("Session.NotFoundError", missingSession))
-          if (wantsMediaRefs(ctx.request) && !(yield* RemoteProjection.isRemote)) {
+          if (wantsMediaRefs(ctx.request)) {
             const message = yield* session.messageWithRefs(ctx.params)
             if (message)
               return yield* HttpServerResponse.schemaJson(SessionMediaMessageResponse)({ data: message }).pipe(
@@ -746,7 +732,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               )
           } else {
             const message = yield* session.message(ctx.params)
-            if (message) return { data: yield* RemoteProjection.project(message, RemoteProjection.message) }
+            if (message) return { data: message }
           }
           return yield* new MessageNotFoundError({
             sessionID: ctx.params.sessionID,
@@ -759,12 +745,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.form.list",
         Effect.fnUntraced(function* (ctx) {
           const form = yield* Form.Service
-          const forms = yield* form.list({ sessionID: ctx.params.sessionID })
-          return {
-            data: yield* RemoteProjection.project(forms, (items) =>
-              items.filter(RemoteProjection.formAllowed).map(RemoteProjection.form),
-            ),
-          }
+          return { data: yield* form.list({ sessionID: ctx.params.sessionID }) }
         }),
       )
       .handle(
@@ -796,8 +777,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
           const state = yield* owned.form
             .state(ctx.params.formID)
             .pipe(Effect.catchTag("Form.NotFoundError", () => missingForm(ctx.params.formID)))
-          const info = yield* RemoteProjection.project(owned.info, RemoteProjection.form)
-          return { data: { ...info, state } }
+          return { data: { ...owned.info, state } }
         }),
       )
       .handle(

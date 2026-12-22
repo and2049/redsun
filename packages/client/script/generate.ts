@@ -43,7 +43,6 @@ import { Push } from "@opencode/schema/push"
 import { PtyTicket } from "@opencode/schema/pty-ticket"
 import { Question } from "@opencode/schema/question"
 import { Reference } from "@opencode/schema/reference"
-import { RemoteControl } from "@opencode/schema/remote-control"
 import { AbsolutePath, RelativePath } from "@opencode/schema/schema"
 import { Session } from "@opencode/schema/session"
 import { SessionAsset } from "@opencode/schema/session-asset"
@@ -73,7 +72,6 @@ const effectContract = compile(ClientApi, {
   aliases: deprecatedClientPaths,
 })
 const effectTypeReferences = [
-  ...namespaceTypes("RemoteControl", "@opencode/schema/remote-control", RemoteControl),
   ...namespaceTypes("Agent", "@opencode/schema/agent", Agent),
   ...namespaceTypes("Artifact", "@opencode/schema/artifact", Artifact),
   ...namespaceTypes("BlobStore", "@opencode/schema/blob-store", BlobStore),

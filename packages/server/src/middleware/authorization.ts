@@ -11,12 +11,9 @@ import {
   MACHINE_FILE_TICKET_QUERY,
   MACHINE_LINK_PATH,
 } from "@opencode/protocol/groups/machine"
-import { PAIRING_CONNECT_PATH } from "@opencode/protocol/groups/server"
 import { Effect, Layer, Redacted } from "effect"
 import { Base64 } from "effect/encoding"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { RemoteService } from "../remote-control"
-import { RemoteControlAccess } from "../remote-control-access"
 
 export const AUTH_TOKEN_QUERY = "auth_token"
 const WWW_AUTHENTICATE = 'Basic realm="Secure Area"'
@@ -83,54 +80,25 @@ export function authorizedRequest(request: HttpServerRequest.HttpServerRequest, 
   return credentialFromRequest(request).pipe(Effect.map((credential) => ServerAuth.authorized(credential, config)))
 }
 
-/** Whether the request signs in with a session token issued by a pairing link rather than the server password. */
-export function pairedRequest(request: HttpServerRequest.HttpServerRequest, config: ServerAuth.Info) {
-  return credentialFromRequest(request).pipe(
-    Effect.map(
-      (credential) =>
-        credential.username === config.username &&
-        ServerAuth.verifySession(Redacted.value(credential.password), config),
-    ),
-  )
-}
-
 export const authorizationLayer = Layer.effect(
   Authorization,
   Effect.gen(function* () {
     const config = yield* ServerAuth.Config
-    const remote = yield* RemoteService.Service
+    if (!ServerAuth.required(config)) return Authorization.of((effect) => effect)
     return Authorization.of((effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
-        if (/^Bearer\s/i.test(request.headers.authorization ?? "")) {
-          yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-            Effect.succeed(
-              response.status < 400
-                ? response
-                : HttpServerResponse.jsonUnsafe(
-                    { _tag: "RemoteRequestError", message: "Remote operation refused or failed" },
-                    { status: response.status },
-                  ),
-            ),
-          )
-          const principal = remote.authenticate(request.headers.authorization ?? "")
-          if (!principal || !(yield* RemoteControlAccess.check(request)) || !remote.current(principal))
-            return yield* new UnauthorizedError({ message: "Remote access refused" })
-          return yield* effect.pipe(Effect.provideService(RemoteService.Principal, principal))
-        }
-        if (!ServerAuth.required(config)) return yield* effect
         const route = yield* HttpRouter.RouteContext
         const params = yield* HttpServerRequest.ParsedSearchParams
-        // Ticketed PTY and client MCP connects (browsers cannot set headers on WebSocket upgrades) and pairing links
-        // skip credential checks here; their handlers consume and validate the ticket or code. Use the route and
-        // ParsedSearchParams selected by Effect so authorization and handlers cannot disagree about the path or query.
+        // Ticketed PTY and client MCP connects (browsers cannot set headers on WebSocket upgrades) skip credential
+        // checks here; their handlers consume and validate the ticket. Use the route and ParsedSearchParams selected
+        // by Effect so authorization and handlers cannot disagree about the path or query.
         if (
-          (request.method === "GET" &&
-            (route.route.path === PTY_CONNECT_PATH ||
-              route.route.path === PERSISTENT_PTY_CONNECT_PATH ||
-              route.route.path === MCP_CLIENT_PATH) &&
-            singleSearchParam(params, PTY_CONNECT_TICKET_QUERY) !== undefined) ||
-          route.route.path === PAIRING_CONNECT_PATH
+          request.method === "GET" &&
+          (route.route.path === PTY_CONNECT_PATH ||
+            route.route.path === PERSISTENT_PTY_CONNECT_PATH ||
+            route.route.path === MCP_CLIENT_PATH) &&
+          singleSearchParam(params, PTY_CONNECT_TICKET_QUERY) !== undefined
         )
           return yield* effect
         // A machine's link takes no server password: a worker holding it could call the whole API. Only a WebSocket

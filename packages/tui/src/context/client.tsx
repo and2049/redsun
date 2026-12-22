@@ -7,7 +7,6 @@ import { createMediaCache } from "../util/media"
 import { useLog } from "./log"
 
 type ManagedService = {
-  registration?: string
   reconnect: (signal: AbortSignal) => Promise<{ api: OpenCodeClient; url?: string; headers?: Record<string, string> }>
   restart: () => Promise<void>
 }
@@ -79,7 +78,6 @@ export const {
       connection,
       media,
       restart: service?.restart,
-      registration: service?.registration,
     }
   },
 })

@@ -38,7 +38,6 @@
     "@opencode/util": "workspace:*",
     "@opentui/core": "catalog:",
     "@opentui/solid": "catalog:",
-    "@opentunnel/client": "0.6.2",
     "@parcel/watcher": "2.5.1",
     "@silvia-odwyer/photon-node": "0.3.4",
     "diff": "catalog:",
@@ -46,7 +45,6 @@
     "immer": "11.1.4",
     "jsonc-parser": "3.3.1",
     "picocolors": "1.1.1",
-    "redsun-remote-control": "0.4.0",
     "solid-js": "catalog:",
     "web-tree-sitter": "0.25.10",
     "ws": "8.21.0"

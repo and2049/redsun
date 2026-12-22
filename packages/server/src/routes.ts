@@ -69,15 +69,12 @@ import { MachinesFlag } from "./handlers/machine"
 import { authorizationLayer } from "./middleware/authorization"
 import { schemaErrorLayer } from "./middleware/schema-error"
 import { defectResponseLayer } from "./middleware/defect-response"
-import { ServerPairing } from "./pairing"
-import { RemoteAccess } from "./remote-access"
 import { layer } from "./location"
 import { formLocationLayer } from "./middleware/form-location"
 import { sessionLocationLayer } from "./middleware/session-location"
 import { ServerInfo } from "./server-info"
 import { REDACTED_URL_PARAMS } from "./request-tracing"
 import type { EmbeddedRoutesOptions, ServerOptions } from "./options"
-import { RemoteService } from "./remote-control"
 
 const applicationServiceNodes = [
   App.node,
@@ -117,7 +114,6 @@ const applicationServiceNodes = [
   Credential.node,
   EnvSecret.node,
   WellKnown.node,
-  ServerPairing.node,
   SpaceStore.node,
   LocationServiceMap.node,
   LocationActivity.node,
@@ -143,22 +139,12 @@ const applicationServiceNodes = [
 ] as const
 const applicationServices = LayerNode.group(applicationServiceNodes)
 
-/** Receives the public backend URL whenever the computers route attaches or drops, for `/api/info` `urls`. */
-export type ComputerURLs = (urls: ReadonlyArray<string>) => void
-
 export function createRoutes(
   options: ServerOptions = {},
   serviceURLs: () => ReadonlyArray<string> = () => [],
   overrides: LayerNode.Replacements = [],
-  onComputerURLs?: ComputerURLs,
 ) {
-  return makeRoutes(
-    options.password ? Option.some(options.password) : Option.none(),
-    options,
-    serviceURLs,
-    overrides,
-    onComputerURLs,
-  )
+  return makeRoutes(options.password ? Option.some(options.password) : Option.none(), options, serviceURLs, overrides)
 }
 
 type InstanceNode = LayerNode.Provider<Instance.Service, never, typeof Node.tags.values.global>
@@ -175,7 +161,7 @@ export function createEmbeddedRoutes(
 ) {
   return makeRoutes(
     Option.none(),
-    { ...options, remoteControl: undefined },
+    options,
     () => [],
     instances ? [Instance.node.replace(instances), ...overrides] : overrides,
   )
@@ -187,14 +173,7 @@ function makeRoutes(
   serviceURLs: () => ReadonlyArray<string>,
   // Runtime-profile replacements (e.g. workerd) applied after the standard set, so later entries win.
   overrides: LayerNode.Replacements,
-  onComputerURLs?: ComputerURLs,
 ) {
-  const local = () => {
-    const url = serviceURLs().find((candidate) => candidate.startsWith("http://"))
-    if (url === undefined) return undefined
-    const parsed = new URL(url)
-    return `${parsed.hostname}:${parsed.port || 80}`
-  }
   const auth = ServerAuth.Config.configLayer({ password })
   // Code Mode `opencode://` fetches go straight to this router, set once the router below is built. They carry the
   // server's own credential, added here after the script handed the request over, so the script never sees it.
@@ -288,16 +267,8 @@ function makeRoutes(
         Layer.provide(authorizationLayer),
         Layer.provide(schemaErrorLayer),
         Layer.provide(auth),
-        Layer.provide(
-          RemoteService.layer(options.remoteControl?.file, options.remoteControl?.processID, {
-            registration: options.remoteControl?.registration,
-            local,
-            onComputerURLs,
-          }).pipe(Layer.provide(services)),
-        ),
         HttpRouter.provideRequest(requestServices),
         Layer.merge(defectResponseLayer),
-        Layer.merge(RemoteAccess.layer.pipe(Layer.provide(auth))),
         Layer.provideMerge(services),
         // MCP server names are path parameters, and clients name servers longer than find-my-way's default 100 characters.
         Layer.provideMerge(

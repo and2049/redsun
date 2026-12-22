@@ -100,46 +100,6 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
     ),
   },
   commands: [
-    Spec.make("remote", {
-      description: "Manage local remote-control policy, enrollment, the companion, phone and computer access",
-      params: {
-        action: Argument.Literals("action", ["status", "enable", "disable", "enroll", "revoke"]),
-        handoff: Flag.String("handoff").pipe(
-          Flag.withDescription("New private local handoff file for enrollment"),
-          Flag.optional,
-        ),
-      },
-      commands: [
-        Spec.make("companion", {
-          description: "Run the local remote-control companion",
-          params: { args: Argument.String("args").pipe(Argument.variadic({ min: 0 })) },
-        }),
-        Spec.make("tunnel", {
-          description: "Phone access to the companion through the device's OpenTunnel tunnel",
-          params: {
-            action: Argument.Literals("action", ["status", "enable", "disable", "rotate"]).pipe(
-              Argument.withDescription("rotate issues a new address; every phone must enroll again"),
-            ),
-          },
-        }),
-        Spec.make("computers", {
-          description: "Computer access: this redsun on its own tunnel address, for TUIs on other computers",
-          params: {
-            action: Argument.Literals("action", ["status", "enable", "disable", "rotate", "pair"]).pipe(
-              Argument.withDescription(
-                "pair prints a one-time link for `redsun attach`; rotate issues a new address and every computer pairs again",
-              ),
-            ),
-          },
-        }),
-      ],
-    }),
-    Spec.make("attach", {
-      description: "Attach to another computer's redsun with the one-time link from its /remote dialog",
-      params: {
-        link: Argument.String("link").pipe(Argument.withDescription("https://<address>/auth/connect/<code>")),
-      },
-    }),
     Spec.make("upgrade", {
       description: "Upgrade redsun to the latest or a specific version",
       aliases: ["update"],
@@ -623,12 +583,6 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           },
         }),
       ],
-    }),
-    Spec.make("pair", {
-      description: "Print one-time links to connect a browser or app",
-      params: {
-        url: serverURLFlag("Use an external HTTP(S) server URL in pairing links"),
-      },
     }),
     Spec.make("serve", {
       description: "Start the v2 API and web server",

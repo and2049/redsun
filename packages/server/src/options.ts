@@ -13,14 +13,6 @@ export const AppOptions = Schema.Struct({
       channel: Schema.optional(Schema.String),
     }),
   ),
-  remoteControl: Schema.optional(
-    Schema.Struct({
-      file: Schema.String,
-      processID: Schema.optional(Schema.String),
-      // The password-free discovery file a companion handoff points at; lets the server enroll a companion itself.
-      registration: Schema.optional(Schema.String),
-    }),
-  ),
   database: Schema.optional(Database.Options),
   pty: Schema.optional(PersistentPty.Options),
   events: Schema.optional(

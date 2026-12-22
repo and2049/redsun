@@ -138,16 +138,6 @@ export function createFetch(override?: FetchHandler, events?: ReturnType<typeof 
     if (url.pathname === "/api/config") return json([])
     if (url.pathname === "/api/config/context")
       return json({ stale_read_deduplication: false, compaction: { strategy: "llm" } })
-    if (url.pathname === "/api/remote")
-      return json({
-        supported: false,
-        enabled: false,
-        state: "disabled",
-        enrolled: false,
-        processID: "fixture",
-        version: 1,
-        leaseSeconds: 30,
-      })
     if (url.pathname === "/api/session/active") return json({ data: {} })
     if (request.method === "POST" && /^\/api\/session\/[^/]+\/model$/.test(url.pathname))
       return new Response(null, { status: 204 })
@@ -197,9 +187,6 @@ export function createFetch(override?: FetchHandler, events?: ReturnType<typeof 
     if (url.pathname === "/vcs") return json({ branch: "main" })
     if (url.pathname === "/api/experimental/job") return json({ data: [] })
     if (url.pathname === "/api/experimental/migration/v1") return json({ status: "completed" })
-    if (url.pathname === "/api/remote/companion") return json({ running: false, port: 43123, pending: [] })
-    if (url.pathname === "/api/remote/tunnel") return json({ enabled: false, state: "off" })
-    if (url.pathname === "/api/remote/computers") return json({ enabled: false, state: "off" })
     // The prompt footer reads the routed session's goal from the goal plugin's RPC; no fixture sets one.
     if (url.pathname === "/api/rpc/opencode.goal/get") return json({ output: null })
     throw new Error(`unexpected request: ${url.pathname}`)

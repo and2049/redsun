@@ -5,34 +5,7 @@ import { HttpClientError } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { ClientApi } from "../../contract"
 import type {
-  RemoteCompanionGetOutput,
-  RemoteCompanionConfigureInput,
-  RemoteCompanionConfigureOutput,
-  RemoteCompanionRegisterOutput,
-  RemoteCompanionCancelOutput,
-  RemoteCompanionApproveInput,
-  RemoteCompanionApproveOutput,
-  RemoteTunnelGetOutput,
-  RemoteTunnelConfigureInput,
-  RemoteTunnelConfigureOutput,
-  RemoteComputersGetOutput,
-  RemoteComputersConfigureInput,
-  RemoteComputersConfigureOutput,
-  RemoteComputersPairingOutput,
-  RemoteEnableOutput,
-  RemoteStatusOutput,
-  RemotePolicyInput,
-  RemotePolicyOutput,
-  RemoteEnrollInput,
-  RemoteEnrollOutput,
-  RemoteRevokeOutput,
-  RemoteHeartbeatInput,
-  RemoteHeartbeatOutput,
   ServerInfoOutput,
-  ServerPairOutput,
-  ServerConnectInput,
-  ServerConnectOutput,
-  ServerSessionOutput,
   LocationGetInput,
   LocationGetOutput,
   LocationReloadOutput,
@@ -40,11 +13,6 @@ import type {
   AgentListOutput,
   AgentGetInput,
   AgentGetOutput,
-  RemoteCatalogThemeOutput,
-  RemoteCatalogAgentsInput,
-  RemoteCatalogAgentsOutput,
-  RemoteCatalogModelsInput,
-  RemoteCatalogModelsOutput,
   PluginListInput,
   PluginListOutput,
   PluginGuiInput,
@@ -477,126 +445,10 @@ const preserveStream =
   ): Stream.Stream<A, E, R> =>
     stream
 
-const EndpointRemoteCompanionGet = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteCompanionGetOutput>()(raw["remote.companion"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemoteCompanionConfigure = (raw: RawClient["server.remote"]) => (input: RemoteCompanionConfigureInput) =>
-  preserveEffect<RemoteCompanionConfigureOutput>()(
-    raw["remote.companion.configure"]({ payload: { origin: input["origin"], port: input["port"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointRemoteCompanionRegister = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteCompanionRegisterOutput>()(
-    raw["remote.companion.register"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteCompanionCancel = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteCompanionCancelOutput>()(
-    raw["remote.companion.cancel"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteCompanionApprove = (raw: RawClient["server.remote"]) => (input: RemoteCompanionApproveInput) =>
-  preserveEffect<RemoteCompanionApproveOutput>()(
-    raw["remote.companion.approve"]({
-      payload: { requestID: input["requestID"], fingerprint: input["fingerprint"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteTunnelGet = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteTunnelGetOutput>()(raw["remote.tunnel"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemoteTunnelConfigure = (raw: RawClient["server.remote"]) => (input: RemoteTunnelConfigureInput) =>
-  preserveEffect<RemoteTunnelConfigureOutput>()(
-    raw["remote.tunnel.configure"]({ payload: { enabled: input["enabled"], rotate: input["rotate"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointRemoteComputersGet = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteComputersGetOutput>()(raw["remote.computers"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemoteComputersConfigure = (raw: RawClient["server.remote"]) => (input: RemoteComputersConfigureInput) =>
-  preserveEffect<RemoteComputersConfigureOutput>()(
-    raw["remote.computers.configure"]({ payload: { enabled: input["enabled"], rotate: input["rotate"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
-const EndpointRemoteComputersPairing = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteComputersPairingOutput>()(
-    raw["remote.computers.pairing"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteEnable = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteEnableOutput>()(raw["remote.enable"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemoteStatus = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteStatusOutput>()(raw["remote.status"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemotePolicy = (raw: RawClient["server.remote"]) => (input: RemotePolicyInput) =>
-  preserveEffect<RemotePolicyOutput>()(
-    raw["remote.policy"]({ payload: { enabled: input["enabled"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteEnroll = (raw: RawClient["server.remote"]) => (input: RemoteEnrollInput) =>
-  preserveEffect<RemoteEnrollOutput>()(
-    raw["remote.enroll"]({
-      payload: { backendID: input["backendID"], credentialID: input["credentialID"], digest: input["digest"] },
-    }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteRevoke = (raw: RawClient["server.remote"]) => () =>
-  preserveEffect<RemoteRevokeOutput>()(raw["remote.revoke"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemoteHeartbeat = (raw: RawClient["server.remote"]) => (input: RemoteHeartbeatInput) =>
-  preserveEffect<RemoteHeartbeatOutput>()(
-    raw["remote.heartbeat"]({ payload: { connected: input["connected"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupRemote = (raw: RawClient["server.remote"]) => ({
-  companion: {
-    get: EndpointRemoteCompanionGet(raw),
-    configure: EndpointRemoteCompanionConfigure(raw),
-    register: EndpointRemoteCompanionRegister(raw),
-    cancel: EndpointRemoteCompanionCancel(raw),
-    approve: EndpointRemoteCompanionApprove(raw),
-  },
-  tunnel: { get: EndpointRemoteTunnelGet(raw), configure: EndpointRemoteTunnelConfigure(raw) },
-  computers: {
-    get: EndpointRemoteComputersGet(raw),
-    configure: EndpointRemoteComputersConfigure(raw),
-    pairing: EndpointRemoteComputersPairing(raw),
-  },
-  enable: EndpointRemoteEnable(raw),
-  status: EndpointRemoteStatus(raw),
-  policy: EndpointRemotePolicy(raw),
-  enroll: EndpointRemoteEnroll(raw),
-  revoke: EndpointRemoteRevoke(raw),
-  heartbeat: EndpointRemoteHeartbeat(raw),
-})
-
 const EndpointServerInfo = (raw: RawClient["server.server"]) => () =>
   preserveEffect<ServerInfoOutput>()(raw["server.info"]({}).pipe(Effect.mapError(mapClientError)))
 
-const EndpointServerPair = (raw: RawClient["server.server"]) => () =>
-  preserveEffect<ServerPairOutput>()(raw["server.pair"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointServerConnect = (raw: RawClient["server.server"]) => (input: ServerConnectInput) =>
-  preserveEffect<ServerConnectOutput>()(
-    raw["server.connect"]({ params: { code: input["code"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointServerSession = (raw: RawClient["server.server"]) => () =>
-  preserveEffect<ServerSessionOutput>()(raw["server.session"]({}).pipe(Effect.mapError(mapClientError)))
-
-const adaptGroupServer = (raw: RawClient["server.server"]) => ({
-  info: EndpointServerInfo(raw),
-  pair: EndpointServerPair(raw),
-  connect: EndpointServerConnect(raw),
-  session: EndpointServerSession(raw),
-})
+const adaptGroupServer = (raw: RawClient["server.server"]) => ({ info: EndpointServerInfo(raw) })
 
 const EndpointLocationGet = (raw: RawClient["server.location"]) => (input?: LocationGetInput) =>
   preserveEffect<LocationGetOutput>()(
@@ -626,25 +478,6 @@ const EndpointAgentGet = (raw: RawClient["server.agent"]) => (input: AgentGetInp
 const adaptGroupAgent = (raw: RawClient["server.agent"]) => ({
   list: EndpointAgentList(raw),
   get: EndpointAgentGet(raw),
-})
-
-const EndpointRemoteCatalogTheme = (raw: RawClient["server.remoteCatalog"]) => () =>
-  preserveEffect<RemoteCatalogThemeOutput>()(raw["remoteCatalog.theme"]({}).pipe(Effect.mapError(mapClientError)))
-
-const EndpointRemoteCatalogAgents = (raw: RawClient["server.remoteCatalog"]) => (input?: RemoteCatalogAgentsInput) =>
-  preserveEffect<RemoteCatalogAgentsOutput>()(
-    raw["remoteCatalog.agents"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const EndpointRemoteCatalogModels = (raw: RawClient["server.remoteCatalog"]) => (input?: RemoteCatalogModelsInput) =>
-  preserveEffect<RemoteCatalogModelsOutput>()(
-    raw["remoteCatalog.models"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupRemoteCatalog = (raw: RawClient["server.remoteCatalog"]) => ({
-  theme: EndpointRemoteCatalogTheme(raw),
-  agents: EndpointRemoteCatalogAgents(raw),
-  models: EndpointRemoteCatalogModels(raw),
 })
 
 const EndpointPluginList = (raw: RawClient["server.plugin"]) => (input?: PluginListInput) =>
@@ -2798,11 +2631,9 @@ const adaptGroupExperimentalConfig = (raw: RawClient["server.config"]) => ({
 
 const adaptClient = (raw: RawClient) => {
   const client = {
-    remote: adaptGroupRemote(raw["server.remote"]),
     server: adaptGroupServer(raw["server.server"]),
     location: adaptGroupLocation(raw["server.location"]),
     agent: adaptGroupAgent(raw["server.agent"]),
-    remoteCatalog: adaptGroupRemoteCatalog(raw["server.remoteCatalog"]),
     plugin: adaptGroupPlugin(raw["server.plugin"]),
     session: adaptGroupSession(raw["server.session"]),
     experimental: {

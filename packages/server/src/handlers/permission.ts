@@ -10,7 +10,6 @@ import { Api } from "../api"
 import { ConflictError, PermissionNotFoundError, PermissionSavedNotFoundError } from "@opencode/protocol/errors"
 import { locationErrors, response, sessionInfo } from "../location"
 import { missingSession } from "./session-error"
-import { RemoteProjection } from "../remote-projection"
 
 function missingRequest(id: Permission.ID) {
   return new PermissionNotFoundError({ requestID: id, message: `Permission request not found: ${id}` })
@@ -94,14 +93,14 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
           const requests = yield* Permission.Service.use((permission) =>
             permission.forSession(ctx.params.sessionID),
           ).pipe(instances.provide(session), locationErrors)
-          return { data: yield* RemoteProjection.project(requests, (items) => items.map(RemoteProjection.permission)) }
+          return { data: requests }
         }),
       )
       .handle(
         "session.permission.get",
         Effect.fnUntraced(function* (ctx) {
           const owned = yield* requireOwnedRequest(ctx.params.sessionID, ctx.params.requestID)
-          return { data: yield* RemoteProjection.project(owned.request, RemoteProjection.permission) }
+          return { data: owned.request }
         }),
       )
       .handle(

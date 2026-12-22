@@ -1,34 +1,5 @@
 export type JsonValue = null | boolean | number | string | Array<JsonValue> | { [key: string]: JsonValue }
 
-export type RemoteControlApproval = { requestID: string; fingerprint: string }
-
-export type RemoteControlTunnel = {
-  enabled: boolean
-  origin?: string
-  state: "off" | "issuing" | "waiting" | "attaching" | "ready" | "failed"
-  error?: string
-}
-
-export type RemoteControlComputers = {
-  enabled: boolean
-  origin?: string
-  state: "off" | "issuing" | "waiting" | "attaching" | "ready" | "failed"
-  error?: string
-}
-
-export type RemoteControlPairing = { link: string; code: string; expires_in: number }
-
-export type RemoteControlStatus = {
-  supported: boolean
-  enabled: boolean
-  state: "disabled" | "unavailable" | "ready" | "connected"
-  enrolled: boolean
-  backendID?: string
-  processID: string
-  version: 1
-  leaseSeconds: 30
-}
-
 export type ServerInfo = {
   version: string
   pid: number
@@ -37,10 +8,6 @@ export type ServerInfo = {
   paths: { tmp: string }
   capabilities?: { persistentPty?: boolean | undefined } | undefined
 }
-
-export type PairingCode = { code: string; expires_in: number }
-
-export type PairingSession = { token: string }
 
 export type AbsolutePath = string
 
@@ -65,45 +32,6 @@ export type ProviderTls = { cert: string; key: string; passphrase?: string }
 export type AgentColor = string
 
 export type PermissionEffect = "allow" | "deny" | "ask"
-
-export type RemoteControlTheme = {
-  name: string
-  mode: "light" | "dark"
-  colors: {
-    text: {
-      default: string
-      subdued: string
-      action: { primary: string; secondary: string; destructive: string }
-      status: { running: string; question: string; permission: string; unread: string }
-      feedback: { error: string; warning: string; success: string; info: string }
-    }
-    background: {
-      default: string
-      offset: string
-      overlay: string
-      action: { primary: string; secondary: string; destructive: string }
-      feedback: { error: string; warning: string; success: string; info: string }
-    }
-    border: { default: string }
-    diff: { added: string; removed: string }
-    markdown: {
-      text: string
-      heading: string
-      link: string
-      linkText: string
-      code: string
-      blockQuote: string
-      emphasis: string
-      strong: string
-      horizontalRule: string
-      listItem: string
-      listEnumeration: string
-      image: string
-      imageText: string
-      codeBlock: string
-    }
-  }
-}
 
 export type PluginID = string
 
@@ -617,16 +545,6 @@ export type ConfigContextSettings = {
 
 export type ConfigShellOption = { path: string; name: string; acceptable: boolean }
 
-export type RemoteControlCompanion = {
-  running: boolean
-  error?: string
-  origin?: string
-  port: number
-  pending: Array<RemoteControlApproval>
-}
-
-export type RemoteControlPolicyResult = { status: RemoteControlStatus; persisted: boolean }
-
 export type LocationPublicRef = { directory: AbsolutePath }
 
 export type FileSystemWrite = { path: AbsolutePath }
@@ -642,16 +560,7 @@ export type LocationPublicInfo = {
   project: { id: ProjectID; directory: AbsolutePath; canonical: AbsolutePath }
 }
 
-export type RemoteControlAgentChoice = { id: AgentID; name: string; mode: "subagent" | "primary" | "all" }
-
 export type ModelRef = { id: string; providerID: ProviderID; variant?: string }
-
-export type RemoteControlModelChoice = {
-  id: string
-  providerID: ProviderID
-  name: string
-  variants: Array<{ id: string }>
-}
 
 export type ProviderCache = { ttl?: ProviderCacheTTL; warming?: ProviderCacheWarming }
 
@@ -1481,12 +1390,6 @@ export type ConfigModelCapabilities = {
   output?: Array<string>
   temperature?: boolean
   reasoning?: ConfigModelReasoning
-}
-
-export type RemoteControlAccess = {
-  status: RemoteControlStatus
-  tunnel: RemoteControlTunnel
-  companion: RemoteControlCompanion
 }
 
 export type SessionMessageLocationSwitched = {
@@ -2374,33 +2277,6 @@ export type SessionPinsUpdated = {
   data: { sessionID: SessionID }
 }
 
-export type RemoteStatus = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "remote.status"
-  location?: LocationRef
-  data: {
-    supported: boolean
-    enabled: boolean
-    state: "disabled" | "unavailable" | "ready" | "connected"
-    enrolled: boolean
-    backendID?: string
-    processID: string
-    version: 1
-    leaseSeconds: 30
-  }
-}
-
-export type RemoteSync = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "remote.sync"
-  location?: LocationRef
-  data: {}
-}
-
 export type FilesystemChanged = {
   id: EventID
   created: number
@@ -3158,7 +3034,6 @@ export type ConfigEntry =
             | "tool.use"
             | "experimental.tool.auto"
             | "experimental.permission.save"
-            | "experimental.server.pair"
             | "integration.connect"
             | "integration.use"
             | "mcp.use"
@@ -3408,7 +3283,6 @@ export type ConfigEntry =
               | "tool.use"
               | "experimental.tool.auto"
               | "experimental.permission.save"
-              | "experimental.server.pair"
               | "integration.connect"
               | "integration.use"
               | "mcp.use"
@@ -3841,8 +3715,6 @@ export type V2Event =
   | SessionRevertCleared
   | SessionRevertCommitted
   | SessionPinsUpdated
-  | RemoteStatus
-  | RemoteSync
   | FilesystemChanged
   | ReferenceUpdated
   | PermissionAsked
@@ -3909,13 +3781,13 @@ export type UnauthorizedError = { readonly _tag: "UnauthorizedError"; readonly m
 export const isUnauthorizedError = (value: unknown): value is UnauthorizedError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "UnauthorizedError"
 
-export type ConflictError = {
-  readonly _tag: "ConflictError"
+export type LocationNotFoundError = {
+  readonly _tag: "LocationNotFoundError"
+  readonly location: { readonly directory: string }
   readonly message: string
-  readonly resource?: string | undefined
 }
-export const isConflictError = (value: unknown): value is ConflictError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ConflictError"
+export const isLocationNotFoundError = (value: unknown): value is LocationNotFoundError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "LocationNotFoundError"
 
 export type ServiceUnavailableError = {
   readonly _tag: "ServiceUnavailableError"
@@ -3924,18 +3796,6 @@ export type ServiceUnavailableError = {
 }
 export const isServiceUnavailableError = (value: unknown): value is ServiceUnavailableError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ServiceUnavailableError"
-
-export type ForbiddenError = { readonly _tag: "ForbiddenError"; readonly message: string }
-export const isForbiddenError = (value: unknown): value is ForbiddenError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ForbiddenError"
-
-export type LocationNotFoundError = {
-  readonly _tag: "LocationNotFoundError"
-  readonly location: { readonly directory: string }
-  readonly message: string
-}
-export const isLocationNotFoundError = (value: unknown): value is LocationNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "LocationNotFoundError"
 
 export type AgentNotFoundError = {
   readonly _tag: "AgentNotFoundError"
@@ -3973,6 +3833,14 @@ export type MessageNotFoundError = {
 }
 export const isMessageNotFoundError = (value: unknown): value is MessageNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "MessageNotFoundError"
+
+export type ConflictError = {
+  readonly _tag: "ConflictError"
+  readonly message: string
+  readonly resource?: string | undefined
+}
+export const isConflictError = (value: unknown): value is ConflictError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ConflictError"
 
 export type SkillLoadError = { readonly _tag: "SkillLoadError"; readonly skill: string; readonly message: string }
 export const isSkillLoadError = (value: unknown): value is SkillLoadError =>
@@ -4130,6 +3998,10 @@ export type McpServerNotFoundError = {
 export const isMcpServerNotFoundError = (value: unknown): value is McpServerNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "McpServerNotFoundError"
 
+export type ForbiddenError = { readonly _tag: "ForbiddenError"; readonly message: string }
+export const isForbiddenError = (value: unknown): value is ForbiddenError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ForbiddenError"
+
 export type ProjectNotFoundError = {
   readonly _tag: "ProjectNotFoundError"
   readonly projectID: string
@@ -4248,61 +4120,7 @@ export type VcsInitNotSupportedError = {
 export const isVcsInitNotSupportedError = (value: unknown): value is VcsInitNotSupportedError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "VcsInitNotSupportedError"
 
-export type RemoteCompanionGetOutput = RemoteControlCompanion
-
-export type RemoteCompanionConfigureInput = { readonly origin: string; readonly port?: number | undefined }
-
-export type RemoteCompanionConfigureOutput = RemoteControlCompanion
-
-export type RemoteCompanionRegisterOutput = void
-
-export type RemoteCompanionCancelOutput = void
-
-export type RemoteCompanionApproveInput = { readonly requestID: string; readonly fingerprint: string }
-
-export type RemoteCompanionApproveOutput = void
-
-export type RemoteTunnelGetOutput = RemoteControlTunnel
-
-export type RemoteTunnelConfigureInput = { readonly enabled: boolean; readonly rotate?: boolean | undefined }
-
-export type RemoteTunnelConfigureOutput = RemoteControlTunnel
-
-export type RemoteComputersGetOutput = RemoteControlComputers
-
-export type RemoteComputersConfigureInput = { readonly enabled: boolean; readonly rotate?: boolean | undefined }
-
-export type RemoteComputersConfigureOutput = RemoteControlComputers
-
-export type RemoteComputersPairingOutput = RemoteControlPairing
-
-export type RemoteEnableOutput = RemoteControlAccess
-
-export type RemoteStatusOutput = RemoteControlStatus
-
-export type RemotePolicyInput = { readonly enabled: boolean }
-
-export type RemotePolicyOutput = RemoteControlPolicyResult
-
-export type RemoteEnrollInput = { readonly backendID: string; readonly credentialID: string; readonly digest: string }
-
-export type RemoteEnrollOutput = void
-
-export type RemoteRevokeOutput = RemoteControlPolicyResult
-
-export type RemoteHeartbeatInput = { readonly connected: boolean }
-
-export type RemoteHeartbeatOutput = RemoteControlStatus
-
 export type ServerInfoOutput = ServerInfo
-
-export type ServerPairOutput = PairingCode
-
-export type ServerConnectInput = { readonly code: string }
-
-export type ServerConnectOutput = PairingSession
-
-export type ServerSessionOutput = PairingSession
 
 export type LocationGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 
@@ -4320,16 +4138,6 @@ export type AgentGetInput = {
 }
 
 export type AgentGetOutput = { location: LocationPublicRef; data: AgentInfo }
-
-export type RemoteCatalogThemeOutput = RemoteControlTheme
-
-export type RemoteCatalogAgentsInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
-
-export type RemoteCatalogAgentsOutput = { location: LocationPublicRef; data: Array<RemoteControlAgentChoice> }
-
-export type RemoteCatalogModelsInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
-
-export type RemoteCatalogModelsOutput = { location: LocationPublicRef; data: Array<RemoteControlModelChoice> }
 
 export type PluginListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 
@@ -5606,8 +5414,6 @@ export type EventSubscribeInput = {
         | "session.revert.cleared"
         | "session.revert.committed"
         | "session.pins.updated"
-        | "remote.status"
-        | "remote.sync"
         | "filesystem.changed"
         | "reference.updated"
         | "permission.asked"

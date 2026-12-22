@@ -93,35 +93,6 @@ test.concurrent.each([
   expect(log).not.toContain("not-in-log")
 })
 
-// Redsun never writes the upstream `remote` key; it only tolerates one on read, leaving the file untouched
-// until the service migrates the structured form into `remote_control.computers`.
-test("reading a config with remote access stored as a boolean tolerates it without writing back", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "opencode-service-remote-legacy-"))
-  const layer = Global.layerWith({ config: path.join(root, "config"), state: path.join(root, "state") })
-  const run = <A, E>(effect: Effect.Effect<A, E, Global.Service | FileSystem.FileSystem>) =>
-    Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.provide(NodeFileSystem.layer)))
-  const file = path.join(root, "config", ServiceConfig.filename())
-  try {
-    await fs.mkdir(path.dirname(file), { recursive: true })
-
-    const legacy = JSON.stringify({ remote: true, password: "kept", env: { A: "1" } })
-    await Bun.write(file, legacy)
-    expect(await run(ServiceConfig.read())).toEqual({ password: "kept", env: { A: "1" } })
-    expect(await Bun.file(file).text()).toBe(legacy)
-
-    await Bun.write(file, JSON.stringify({ remote: false, password: "kept" }))
-    expect(await run(ServiceConfig.read())).toEqual({ password: "kept" })
-    expect(await Bun.file(file).text()).toBe(JSON.stringify({ remote: false, password: "kept" }))
-
-    const current = JSON.stringify({ remote: { route: "0123456789abcdef" }, password: "kept" })
-    await Bun.write(file, current)
-    expect(await run(ServiceConfig.read())).toEqual({ remote: { route: "0123456789abcdef" }, password: "kept" })
-    expect(await Bun.file(file).text()).toBe(current)
-  } finally {
-    await fs.rm(root, { recursive: true, force: true })
-  }
-})
-
 test("local channel stores service config with the local service filename", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "opencode-service-"))
   try {
@@ -473,38 +444,6 @@ test.concurrent("concurrent service processes elect one server", async () => {
     await fs.rm(root, { recursive: true, force: true })
   }
 }, 120_000)
-
-test.concurrent("a policy that turns off remote access refuses it before the CLI changes anything", async () => {
-  const content = JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "deny" }] })
-  const service = await startManagedService("opencode-service-remote-policy-", false, content)
-  try {
-    for (const args of [
-      ["pair", "--remote", "--yes"],
-      ["service", "set", "remote", "true"],
-    ]) {
-      const child = Bun.spawn([process.execPath, path.join(import.meta.dir, "../src/index.ts"), ...args], {
-        env: serviceEnv(service.root, content),
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-      })
-      const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ])
-      expect(exitCode).not.toBe(0)
-      expect(stdout + stderr).toContain("Blocked by configuration policy: remote access is turned off")
-    }
-    const config = JSON.parse(
-      await fs.readFile(path.join(service.root, "config", "opencode", "service-local.json"), "utf8"),
-    )
-    expect(config.remote).toBeUndefined()
-    expect(config.remoteAccepted).toBeUndefined()
-  } finally {
-    await stopManagedService(service)
-  }
-}, 45_000)
 
 test.concurrent("configured managed service port overrides the channel default", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "opencode-service-port-"))

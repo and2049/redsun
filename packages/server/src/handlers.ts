@@ -34,12 +34,8 @@ import { EventFeed } from "./event-feed"
 import { SpaceStore } from "./space-store"
 import { MigrationHandler } from "./handlers/migration"
 import { ConfigHandler } from "./handlers/config"
-import { RemoteHandler } from "./handlers/remote-control"
-import { RemoteCatalogHandler } from "./handlers/remote-catalog"
 
 export const handlers = Layer.mergeAll(
-  RemoteHandler,
-  RemoteCatalogHandler,
   ServerHandler,
   DebugHandler,
   MigrationHandler,

@@ -111,14 +111,6 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           port,
           cors: options.cors ?? config.cors,
           password,
-          remoteControl:
-            registrationFile === undefined
-              ? undefined
-              : {
-                  file: yield* ServiceConfig.configPath,
-                  processID: instanceID,
-                  registration: `${registrationFile}.remote`,
-                },
           pty: { handoff },
           simulation: truthy(process.env.OPENCODE_SIMULATE),
           database: {

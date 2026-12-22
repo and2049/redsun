@@ -2,27 +2,17 @@ import { Show } from "solid-js"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { useLocal } from "../context/local"
 import { useTheme } from "../context/theme"
-import { useRemoteControl } from "../context/remote-control"
 import { useLanguage } from "../i18n"
 
 export function WorkspaceStatus() {
   const permission = useLocal().permission
   const theme = useTheme()
-  const remote = useRemoteControl()
   const dimensions = useTerminalDimensions()
   const language = useLanguage()
   const compact = () => dimensions().width < 80
-  const rcState = () => remote.status()?.state
-  const rcColor = () =>
-    rcState() === "unavailable" ? theme.text.feedback.warning.base : theme.text.feedback.success.base
 
   return (
     <box flexShrink={0} height={1} paddingLeft={1} paddingRight={1} flexDirection="row" justifyContent="flex-end">
-      <Show when={rcState() === "ready" || rcState() === "connected" || rcState() === "unavailable"}>
-        <text wrapMode="none" fg={rcColor()}>
-          {"/RC "}
-        </text>
-      </Show>
       <text wrapMode="none" onMouseDown={() => permission.toggle()}>
         <Show
           when={permission.mode === "auto"}

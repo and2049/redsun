@@ -67,8 +67,6 @@ import { DataProvider, useData } from "./context/data"
 import { LocationProvider, useLocation } from "./context/location"
 import { LocalProvider, useLocal } from "./context/local"
 import { PermissionProvider } from "./context/permission"
-import { RemoteControlProvider } from "./context/remote-control"
-import { DialogRemote } from "./component/dialog-remote"
 import { DialogModel, openAfterSignIn } from "./component/dialog-model"
 import { DialogUsage } from "./component/dialog-usage"
 import { useWorkerModelDialog, useWorkerVariantDialog } from "./component/dialog-worker-model"
@@ -77,7 +75,6 @@ import { DialogMcp } from "./component/dialog-mcp"
 import { DialogStatus } from "./component/dialog-status"
 import { DialogConfig } from "./component/dialog-config"
 import { DialogDebug } from "./component/dialog-debug"
-import { DialogPair } from "./component/dialog-pair"
 import { DialogHighlights } from "./component/dialog-highlights"
 import { claim } from "./util/highlights"
 import { DialogThemeList } from "./component/dialog-theme-list"
@@ -162,7 +159,6 @@ const appBindingCommands = [
   "language.switch",
   "opencode.status",
   "opencode.update",
-  "server.pair",
   "service.restart",
   "location.reload",
   "opencode.debug",
@@ -187,7 +183,6 @@ export type TuiInput = {
     storageKey?: string
     local?: boolean
     service?: {
-      registration?: string
       reconnect: (signal: AbortSignal) => Promise<Endpoint>
       restart: () => Promise<void>
     }
@@ -236,7 +231,6 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
   const managed = input.server.service
   const service = managed
     ? {
-        registration: managed.registration,
         reconnect: async (signal: AbortSignal) => {
           const endpoint = await managed.reconnect(signal)
           const next = { baseUrl: endpoint.url, headers: Service.headers(endpoint), fetch: noTimeoutFetch }
@@ -412,48 +406,46 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                               reconnectDelay={input.reconnectDelay}
                                             >
                                               <PermissionProvider>
-                                                <RemoteControlProvider>
-                                                  <DataProvider directory={directory}>
-                                                    <LocationProvider>
-                                                      <VimProvider>
-                                                        <ThemeProvider source={createThemeSource(global.config)}>
-                                                          <ThemeErrorToast />
-                                                          <LocalProvider>
-                                                            <PromptStashProvider>
-                                                              <DialogProvider>
-                                                                <VimKeyHandler>
-                                                                  <FrecencyProvider>
-                                                                    <PromptHistoryProvider>
-                                                                      <PromptRefProvider>
-                                                                        <EditorContextProvider>
-                                                                          <AttentionProvider>
-                                                                            <UpdateNotificationProvider
-                                                                              updater={input.updater}
-                                                                            >
-                                                                              <MediaProvider directory={mediaDirectory}>
-                                                                                <PluginProvider
-                                                                                  packages={input.packages}
-                                                                                  directories={pluginDirectories}
-                                                                                  plugins={input.plugins}
-                                                                                >
-                                                                                  <App />
-                                                                                </PluginProvider>
-                                                                              </MediaProvider>
-                                                                            </UpdateNotificationProvider>
-                                                                          </AttentionProvider>
-                                                                        </EditorContextProvider>
-                                                                      </PromptRefProvider>
-                                                                    </PromptHistoryProvider>
-                                                                  </FrecencyProvider>
-                                                                </VimKeyHandler>
-                                                              </DialogProvider>
-                                                            </PromptStashProvider>
-                                                          </LocalProvider>
-                                                        </ThemeProvider>
-                                                      </VimProvider>
-                                                    </LocationProvider>
-                                                  </DataProvider>
-                                                </RemoteControlProvider>
+                                                <DataProvider directory={directory}>
+                                                  <LocationProvider>
+                                                    <VimProvider>
+                                                      <ThemeProvider source={createThemeSource(global.config)}>
+                                                        <ThemeErrorToast />
+                                                        <LocalProvider>
+                                                          <PromptStashProvider>
+                                                            <DialogProvider>
+                                                              <VimKeyHandler>
+                                                                <FrecencyProvider>
+                                                                  <PromptHistoryProvider>
+                                                                    <PromptRefProvider>
+                                                                      <EditorContextProvider>
+                                                                        <AttentionProvider>
+                                                                          <UpdateNotificationProvider
+                                                                            updater={input.updater}
+                                                                          >
+                                                                            <MediaProvider directory={mediaDirectory}>
+                                                                              <PluginProvider
+                                                                                packages={input.packages}
+                                                                                directories={pluginDirectories}
+                                                                                plugins={input.plugins}
+                                                                              >
+                                                                                <App />
+                                                                              </PluginProvider>
+                                                                            </MediaProvider>
+                                                                          </UpdateNotificationProvider>
+                                                                        </AttentionProvider>
+                                                                      </EditorContextProvider>
+                                                                    </PromptRefProvider>
+                                                                  </PromptHistoryProvider>
+                                                                </FrecencyProvider>
+                                                              </VimKeyHandler>
+                                                            </DialogProvider>
+                                                          </PromptStashProvider>
+                                                        </LocalProvider>
+                                                      </ThemeProvider>
+                                                    </VimProvider>
+                                                  </LocationProvider>
+                                                </DataProvider>
                                               </PermissionProvider>
                                             </ClientProvider>
                                           </RouteProvider>
@@ -878,13 +870,6 @@ function App() {
         run: () => dialog.replace(() => <DialogUsage />),
       },
       {
-        name: "remote.control",
-        title: "Remote control",
-        category: "System",
-        slash: { name: "remote" },
-        run: () => dialog.replace(() => <DialogRemote />),
-      },
-      {
         name: "worker.model",
         title: "Switch worker model",
         category: "Agent",
@@ -1069,15 +1054,6 @@ function App() {
             },
           ]
         : []),
-      {
-        name: "server.pair",
-        title: "Pair device",
-        slash: { name: "pair", aliases: ["web"] },
-        run: () => {
-          dialog.replace(() => <DialogPair />)
-        },
-        category: "System",
-      },
       ...(client.restart
         ? [
             {
